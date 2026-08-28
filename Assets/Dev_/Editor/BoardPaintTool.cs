@@ -28,6 +28,7 @@ namespace HexaGlide.EditorTools
         HexaGlideBoardAdapter Adapter => (HexaGlideBoardAdapter)target;
 
         bool _dragging;
+        bool _imageFoldout;
 
         void OnEnable() => Undo.undoRedoPerformed += OnUndoRedo;
         void OnDisable() => Undo.undoRedoPerformed -= OnUndoRedo;
@@ -64,7 +65,71 @@ namespace HexaGlide.EditorTools
             DrawStats(adapter);
 
             EditorGUILayout.Space(8);
-            DrawDefaultInspector();
+            DrawImageImport(adapter);
+
+            EditorGUILayout.Space(8);
+
+            // Everything except the import settings, which the section above already
+            // draws next to the buttons that use them.
+            serializedObject.Update();
+            DrawPropertiesExcluding(serializedObject, "imageImport");
+            serializedObject.ApplyModifiedProperties();
+        }
+
+        /// <summary>
+        /// Paint the whole board from an image, then fix it by hand with the brush above.
+        /// The import only has to be a good first pass, which is why it lives here rather
+        /// than in a window of its own.
+        /// </summary>
+        void DrawImageImport(HexaGlideBoardAdapter adapter)
+        {
+            _imageFoldout = EditorGUILayout.Foldout(_imageFoldout, "Paint From Image", true);
+            if (!_imageFoldout) return;
+
+            serializedObject.Update();
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("imageImport"), true);
+            serializedObject.ApplyModifiedProperties();
+
+            EditorGUILayout.Space(4);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Preview")) RunImport(adapter, false);
+                if (GUILayout.Button("Apply")) RunImport(adapter, true);
+            }
+        }
+
+        /// <summary>
+        /// Preview reports what an import would do; Apply writes it.
+        ///
+        /// Nothing is written unless the import fully succeeded. A partial board would
+        /// overwrite authored stacks that cannot be recovered from the image.
+        /// </summary>
+        void RunImport(HexaGlideBoardAdapter adapter, bool apply)
+        {
+            HexGrid grid = adapter != null ? adapter.Grid : null;
+            BoardStacks stacks = adapter != null ? adapter.Stacks : null;
+
+            if (grid == null || stacks == null)
+            {
+                Debug.LogWarning("[ImageImport] No grid or board stacks on this adapter.", adapter);
+                return;
+            }
+
+            if (!HexImageImporter.TryImport(grid, adapter.imageImport,
+                                            out var built, out var problems))
+            {
+                Debug.LogWarning("[ImageImport] " + string.Join(System.Environment.NewLine, problems), adapter);
+                return;
+            }
+
+            Debug.Log("[ImageImport] " + string.Join(System.Environment.NewLine, problems), adapter);
+            if (!apply) return;
+
+            Undo.RecordObject(stacks, "Paint Board From Image");
+            stacks.starts = built;
+            stacks.InvalidateIndex();
+            EditorUtility.SetDirty(stacks);
+            stacks.Rebuild();
         }
 
         void DrawPaintToggle()

@@ -54,6 +54,12 @@ namespace HexaGlide
         public PaintMode paintMode = PaintMode.AddOnTop;
         public EraseMode eraseMode = EraseMode.TopRun;
 
+        [Header("Image import")]
+        [Tooltip("Settings for painting the whole board from an image. Lives here rather " +
+                 "than in an editor window so it survives a domain reload and an import " +
+                 "can be repeated. See Docs/HexaGlide-ImageImport-Design.md.")]
+        public ImageImportSettings imageImport = new ImageImportSettings();
+
         HexGrid _grid;
         BoardStacks _stacks;
         HexPainter<StackSegment> _painter;
