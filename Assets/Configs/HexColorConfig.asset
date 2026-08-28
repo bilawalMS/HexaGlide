@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b81b36a27ad144e4fa45df536d1c5752, type: 3}
+  m_Name: HexColorConfig
+  m_EditorClassIdentifier: Assembly-CSharp::HexaGlide.HexColorConfig
+  colours:
+  - name: Red
+    material: {fileID: 2100000, guid: 1ef7d10df4f95490b864d69b63c37bc7, type: 2}
+    tint: {r: 0.9098039, g: 0.3137255, b: 0.3137255, a: 1}
+  - name: Green
+    material: {fileID: 2100000, guid: b343bc70c71ba418bb17c304f5e20841, type: 2}
+    tint: {r: 0.5019608, g: 0.972549, b: 0.21960784, a: 1}
+  - name: Blue
+    material: {fileID: 2100000, guid: c2ae1423abcad4624ac5098e87345c5b, type: 2}
+    tint: {r: 0.28235295, g: 0.5019608, b: 0.9098039, a: 1}
+  - name: Yellow
+    material: {fileID: 2100000, guid: e163c58b0635c409eb32fc38ce2c18bf, type: 2}
+    tint: {r: 0.972549, g: 0.78431374, b: 0.1882353, a: 1}
+  - name: Purple
+    material: {fileID: 2100000, guid: e611fa467d10348ba8a4088a65f5a30c, type: 2}
+    tint: {r: 0.60784316, g: 0.34901962, b: 0.8156863, a: 1}
+  - name: Aqua
+    material: {fileID: 2100000, guid: 3c30c9678e0d64244b29843ee914a183, type: 2}
+    tint: {r: 0.10980392, g: 1, b: 1, a: 1}
+  - name: White
+    material: {fileID: 2100000, guid: 066cf205388394b6085379514f8835d4, type: 2}
+    tint: {r: 0.9529412, g: 0.9529412, b: 0.9529412, a: 1}
+  - name: Black
+    material: {fileID: 2100000, guid: 3b0b7954f17ad4a869d560a49048107e, type: 2}
+    tint: {r: 0.27450982, g: 0.27450982, b: 0.27450982, a: 1}
+  - name: Orange
+    material: {fileID: 2100000, guid: 0ac6c16fe47e70f42ae01691b63e8021, type: 2}
+    tint: {r: 1, g: 0.54509807, b: 0.22745098, a: 1}
+  - name: PInk
+    material: {fileID: 2100000, guid: 63fbe4b9761d9c74888a8141418357fc, type: 2}
+    tint: {r: 0.92941177, g: 0.39607844, b: 0.6745098, a: 1}
+  cellMaterial: {fileID: 2100000, guid: d5453070d7a9c4ec0bba70322c7a9309, type: 2}
+  mergeMaterial: {fileID: 2100000, guid: 3167c962376011240bbdc217310d9f8e, type: 2}
+  arrowPrefab: {fileID: 2980726832525099386, guid: 44021d4b04c0a0840b1bb398d3c3c3f1, type: 3}
