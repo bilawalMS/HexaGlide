@@ -14,7 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HexaGlide.AnimationConfig
   animationSpeed: 1
   boardingSeconds: 0.35
-  boardingArc: 1.6
+  boardingArc: 2
+  boardingPour:
+    seconds: 0.4
+    arc: 8
+    spread: 0.2
+    tilt: 0.8
   hexHopSeconds: 0.17
   hexCellDwellSeconds: 0.06
   hexSpeed: 0.85

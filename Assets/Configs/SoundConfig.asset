@@ -16,24 +16,41 @@ MonoBehaviour:
   muted: 0
   click:
     clips:
-    - {fileID: 8300000, guid: 57622c5e4db2781448d35a905d0438d6, type: 3}
+    - {fileID: 8300000, guid: f7166b2db7defe04aa172e0a41adbc46, type: 3}
     volume: 1
     pitch: 1
     pitchJitter: 0
+    pitchStep: 0.06
+    pitchStepCap: 8
   stackToBelt:
     clips:
-    - {fileID: 8300000, guid: fb49fa48ceda5524e9d0c36acece117a, type: 3}
+    - {fileID: 8300000, guid: e0cb6137677a4a548ab0f02da331195b, type: 3}
     volume: 1
     pitch: 1
     pitchJitter: 0
+    pitchStep: 0.06
+    pitchStepCap: 8
   hexShot:
     clips:
     - {fileID: 8300000, guid: 37714d31d89ba814fbf7091d894af738, type: 3}
     volume: 1
     pitch: 1
     pitchJitter: 0
+    pitchStep: 0.06
+    pitchStepCap: 8
   merge:
-    clips: []
+    clips:
+    - {fileID: 8300000, guid: 035403e6d8b970349b3d8bc8bff914f8, type: 3}
+    volume: 0.5
+    pitch: 1
+    pitchJitter: 0
+    pitchStep: 0.06
+    pitchStepCap: 8
+  stackCleared:
+    clips:
+    - {fileID: 8300000, guid: fd59dc547947b7b4e9490f55d44c1dd7, type: 3}
     volume: 1
     pitch: 1
     pitchJitter: 0
+    pitchStep: 0.06
+    pitchStepCap: 8

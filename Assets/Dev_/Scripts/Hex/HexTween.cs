@@ -161,9 +161,16 @@ namespace HexaGlide
         /// Rotation accumulates from the transform's current orientation, so a hex that
         /// changes direction mid-path does not snap back.
         /// </summary>
+        /// <summary>
+        /// <paramref name="onHopStart"/> fires as each hop begins, with its index. It
+        /// exists so a caller can sound every cell the hex crosses without duplicating
+        /// this loop's timing, which is the only thing that knows when a hop actually
+        /// starts.
+        /// </summary>
         public static IEnumerator TumbleAlong(Transform target, IList<Vector3> waypoints,
                                               float hopHeight, float secondsPerHop,
-                                              float degreesPerCell, float dwellSeconds = 0f)
+                                              float degreesPerCell, float dwellSeconds = 0f,
+                                              System.Action<int> onHopStart = null)
         {
             if (target == null || waypoints == null || waypoints.Count == 0) yield break;
 
@@ -171,6 +178,8 @@ namespace HexaGlide
 
             for (int i = 0; i < waypoints.Count; i++)
             {
+                onHopStart?.Invoke(i);
+
                 bool isLast = i == waypoints.Count - 1;
                 Vector3 to = waypoints[i];
                 float height = isLast ? hopHeight : hopHeight * 0.6f;

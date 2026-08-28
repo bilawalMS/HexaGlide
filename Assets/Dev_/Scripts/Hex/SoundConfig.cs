@@ -41,6 +41,15 @@ namespace HexaGlide
                      "little stops rapid repeats sounding mechanical; 0 plays it straight.")]
             [Range(0f, 0.5f)] public float pitchJitter = 0f;
 
+            [Tooltip("Added to Pitch for each step through a burst, so a run of pops climbs " +
+                     "instead of repeating flat. This is what makes a merge read as one " +
+                     "event building rather than the same sound fired nine times.")]
+            [Range(0f, 0.3f)] public float pitchStep = 0.06f;
+
+            [Tooltip("Pitch stops climbing after this many steps, so a very long run does " +
+                     "not end up squeaking.")]
+            [Range(1, 20)] public int pitchStepCap = 8;
+
             /// <summary>Nothing to play - an event with no clips is deliberately silent.</summary>
             public bool IsEmpty => clips == null || clips.Length == 0;
 
@@ -53,10 +62,17 @@ namespace HexaGlide
             }
 
             /// <summary>Pitch for one playback, with the jitter applied.</summary>
-            public float PickPitch()
+            public float PickPitch() => PickPitch(0);
+
+            /// <summary>
+            /// Pitch for the <paramref name="step"/>-th playback in a burst: the base
+            /// pitch, climbed by the step and then wobbled.
+            /// </summary>
+            public float PickPitch(int step)
             {
-                if (pitchJitter <= 0f) return pitch;
-                return Mathf.Max(0.01f, pitch + UnityEngine.Random.Range(-pitchJitter, pitchJitter));
+                float climbed = pitch + Mathf.Min(Mathf.Max(0, step), pitchStepCap) * pitchStep;
+                if (pitchJitter <= 0f) return Mathf.Max(0.01f, climbed);
+                return Mathf.Max(0.01f, climbed + UnityEngine.Random.Range(-pitchJitter, pitchJitter));
             }
         }
 
@@ -72,16 +88,27 @@ namespace HexaGlide
         [Tooltip("A tap that is accepted - the player successfully sent a stack.")]
         public Cue click = new Cue();
 
-        [Tooltip("The tapped stack arcing from the hand or tray onto the belt.")]
+        [Tooltip("The tapped stack pouring from the hand or the tray onto the belt.")]
         public Cue stackToBelt = new Cue();
+
+        [Tooltip("A spent rider parking back into the waiting tray. Worth its own sound " +
+                 "rather than reusing the belt one: the tray is the danger meter, so a " +
+                 "stack going INTO it should not sound like a stack setting off.")]
+        public Cue stackToTray = new Cue();
 
         [Tooltip("One hex fired from a rider toward a stack. This is the most frequent " +
                  "sound in the game - a throw fires one hex at a time - so it is the one " +
                  "most worth giving several clips and a little pitch jitter.")]
         public Cue hexShot = new Cue();
 
-        [Tooltip("A completed run popping. Plays once per merge, not once per hex: the " +
-                 "merge animates disc by disc and a sound each would machine-gun.")]
+        [Tooltip("One hex of a completed run leaving. Fires per disc, on that disc's own " +
+                 "collapse, so a merge is heard as a run of pops lasting exactly as long " +
+                 "as the stack takes to clear.")]
         public Cue merge = new Cue();
+
+        [Tooltip("The whole stack gone - the cell is now empty. Fires once, after the last " +
+                 "pop, as the payoff to the run rather than on top of it. Clearing a cell " +
+                 "is the thing the player was aiming for, so it is worth its own sound.")]
+        public Cue stackCleared = new Cue();
     }
 }

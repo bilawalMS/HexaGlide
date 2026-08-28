@@ -196,6 +196,10 @@ namespace HexaGlide
             HexStack cargo = waitingTray.Take(slot);
             if (cargo == null || cargo.IsEmpty) return false;
 
+            // After the checks, so a tap on an empty slot stays silent. Launch adds the
+            // pour sound, so a tray tap is heard the same way a hand tap is.
+            if (sound != null) sound.PlayClick();
+
             Launch(cargo, from);
             return true;
         }
@@ -310,7 +314,7 @@ namespace HexaGlide
 
             List<HexCoord> line = BoardRules.LineTo(beltCell, direction, targetCoord);
             StartCoroutine(FlyHex(top.colourId, muzzle, Waypoints(line, before.Count),
-                                  targetCoord, merging, mergeFrom));
+                                  targetCoord, merging, mergeFrom, emptied));
 
             fed = targetCoord;
             return true;
@@ -337,7 +341,7 @@ namespace HexaGlide
         /// count on a stack changes at the moment something visibly hits it.
         /// </summary>
         IEnumerator FlyHex(int colourId, Vector3 from, List<Vector3> waypoints,
-                           HexCoord target, List<int> merging, int mergeFrom)
+                           HexCoord target, List<int> merging, int mergeFrom, bool cleared)
         {
             if (grid == null || grid.hexPrefab == null) yield break;
 
@@ -349,15 +353,18 @@ namespace HexaGlide
             if (mat != null) StackView.Recolour(hex, mat);
             StackView.SetLabel(hex, null);   // a hex in flight is one hex, not a count
 
-            if (sound != null) sound.PlayHexShot();
-
             // One multiplier over both, so speeding the throw up keeps the rhythm of
             // hop-and-settle rather than turning it into a slide with pauses.
             float speed = Mathf.Max(0.01f, Anim.hexSpeed);
 
+            // Sounded per cell rather than once at launch, so a hex crossing four cells is
+            // heard for the whole crossing and a long reach reads as further than a short
+            // one. The pitch climbs with each cell, which turns the repeats into a rising
+            // run instead of the same sample stuttering.
             yield return HexTween.TumbleAlong(hex.transform, waypoints, Anim.hexHopArc,
                                               Scaled(Anim.hexHopSeconds) / speed, Anim.hexSpinDegrees,
-                                              Scaled(Anim.hexCellDwellSeconds) / speed);
+                                              Scaled(Anim.hexCellDwellSeconds) / speed,
+                                              step => { if (sound != null) sound.PlayHexShot(step); });
 
             Destroy(hex);
 
@@ -367,7 +374,7 @@ namespace HexaGlide
             {
                 // Not awaited: the merge plays out on its own while riders keep moving and
                 // the win check runs. A pop should never stall the belt.
-                StartCoroutine(MergeAway(target, merging, mergeFrom));
+                StartCoroutine(MergeAway(target, merging, mergeFrom, cleared));
             }
             else if (hit != null)
             {
@@ -385,7 +392,7 @@ namespace HexaGlide
         /// flashes, then shrinks away, and the run empties from the <b>bottom upward</b>,
         /// which reads as the stack collapsing into itself rather than being deleted.
         /// </summary>
-        IEnumerator MergeAway(HexCoord coord, List<int> colours, int fromIndex)
+        IEnumerator MergeAway(HexCoord coord, List<int> colours, int fromIndex, bool cleared)
         {
             if (grid == null || grid.hexPrefab == null) yield break;
 
@@ -395,10 +402,6 @@ namespace HexaGlide
 
             Transform root = StackView.Root(transform, MergeRootName);
             Vector3 basePos = grid.Layout.ToWorld(coord);
-
-            // Once for the whole merge. MergeOne runs per disc on a stagger, so a sound
-            // there would fire nine times in half a second.
-            if (sound != null) sound.PlayMerge();
 
             for (int i = 0; i < colours.Count; i++)
             {
@@ -415,21 +418,32 @@ namespace HexaGlide
                 bool top = i == colours.Count - 1;
                 StackView.SetLabel(disc, top ? colours.Count.ToString() : null);
 
-                // Lowest hex of the run goes first, so the stack falls in on itself.
-                StartCoroutine(MergeOne(disc, Anim.MergeScaled(Anim.mergeStagger) * (i + 1)));
+                // Lowest hex of the run goes first, so the stack falls in on itself. The
+                // index rides along so each pop is pitched a step above the last.
+                StartCoroutine(MergeOne(disc, Anim.MergeScaled(Anim.mergeStagger) * (i + 1), i));
             }
 
-            yield break;
+            if (!cleared || sound == null) yield break;
+
+            // Wait out the last disc before sounding the clear, so it reads as the payoff
+            // to the run of pops rather than another one inside it. The last disc starts
+            // its turn after the full stagger, then flashes and collapses.
+            float last = Anim.MergeScaled(Anim.mergeStagger) * colours.Count
+                       + Anim.MergeScaled(Anim.mergeFlashSeconds)
+                       + Anim.MergeScaled(Anim.mergeShrinkSeconds);
+
+            yield return HexTween.Pause(last);
+            sound.PlayStackCleared();
         }
 
         /// <summary>
-        /// One hex merging: wait its turn, flash, swell, then give way.
+        /// One hex merging: wait its turn, sound, flash, swell, then give way.
         ///
         /// The swell is what stops it reading as a plain scale-down. It grows against the
         /// flash - as if it were about to burst - and the exponential collapse that follows
         /// holds that size before letting go all at once.
         /// </summary>
-        IEnumerator MergeOne(GameObject disc, float delay)
+        IEnumerator MergeOne(GameObject disc, float delay, int step)
         {
             yield return HexTween.Pause(delay);
             if (disc == null) yield break;
@@ -451,6 +465,13 @@ namespace HexaGlide
                 yield return HexTween.Pause(hold);
 
             if (disc == null) yield break;
+
+            // Sounded on the collapse, not when the disc's turn came up. The turn begins a
+            // whole flash earlier, so playing it there put every pop ahead of the tile it
+            // belonged to and the run read as a detached loop. Tied to the scale, each pop
+            // lands with its own tile, and a run of them is what makes the merge sound
+            // continuous.
+            if (sound != null) sound.PlayMerge(step);
 
             yield return HexTween.ScaleTo(disc.transform, disc.transform.localScale, Vector3.zero,
                                           Anim.MergeScaled(Anim.mergeShrinkSeconds), HexTween.EaseInExpo);
@@ -565,7 +586,10 @@ namespace HexaGlide
                 Vector3 to = waitingTray.transform.TransformPoint(waitingTray.PositionOf(slot));
 
                 // The same pour as boarding, so a stack behaves the same whether it is
-                // joining the belt or parking off it.
+                // joining the belt or parking off it - but its own sound, because the tray
+                // filling up is bad news and should not sound like setting off.
+                if (sound != null) sound.PlayStackToTray();
+
                 yield return StackPour.Play(rider.transform, rider.transform.position, to,
                                             Anim.boardingPour);
             }
