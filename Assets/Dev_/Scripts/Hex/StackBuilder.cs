@@ -36,6 +36,10 @@ namespace HexaGlide
             [Tooltip("Combined with each cell's coordinate. 0 means a different board every time.")]
             public int seed;
 
+            [Tooltip("Make every stack exactly Max Stack Height tall. Off, the filler takes " +
+                     "random sizes and totals vary from cell to cell.")]
+            public bool exactHeight;
+
             public static Rules Default => new Rules
             {
                 maxStackHeight = 15,
@@ -43,6 +47,7 @@ namespace HexaGlide
                 topRunCounts = new[] { 6, 9 },
                 fillerColours = Array.Empty<int>(),
                 seed = 20260828,
+                exactHeight = false,
             };
         }
 
@@ -93,18 +98,101 @@ namespace HexaGlide
             var runs = new List<StackSegment> { new StackSegment(topColourId, topCount) };
             int budget = maxHeight - topCount;
 
+            if (rules.exactHeight) FillExactly(rng, runs, budget, maxRuns, rules.fillerColours);
+            else FillLoosely(rng, runs, budget, maxRuns, rules.fillerColours);
+
+            for (int i = runs.Count - 1; i >= 0; i--) stack.Append(runs[i]);
+            return stack;
+        }
+
+        /// <summary>Random run sizes; the total lands wherever it lands, under the ceiling.</summary>
+        static void FillLoosely(System.Random rng, List<StackSegment> runs, int budget,
+                                int maxRuns, int[] pool)
+        {
             while (budget > 0 && runs.Count < maxRuns)
             {
-                int colour = PickFiller(rng, rules.fillerColours, runs[runs.Count - 1].colourId);
+                int colour = PickFiller(rng, pool, runs[runs.Count - 1].colourId);
                 if (colour < 0) break;
 
                 int size = rng.Next(1, Mathf.Min(HexStack.MaxAuthored, budget) + 1);
                 runs.Add(new StackSegment(colour, size));
                 budget -= size;
             }
+        }
 
-            for (int i = runs.Count - 1; i >= 0; i--) stack.Append(runs[i]);
-            return stack;
+        /// <summary>
+        /// Consume the budget exactly, so every stack ends up the same height.
+        ///
+        /// This can be impossible - 6 hexes across at most 2 runs needs two filler
+        /// colours to alternate between, and a single-colour pool cannot supply them.
+        /// Rather than emit an illegal stack, this leaves the budget unspent; the
+        /// importer checks feasibility up front and reports it, and Validate catches
+        /// anything that slips through.
+        /// </summary>
+        static void FillExactly(System.Random rng, List<StackSegment> runs, int budget,
+                                int maxRuns, int[] pool)
+        {
+            if (budget <= 0) return;
+
+            int maxFillerRuns = Mathf.Max(0, maxRuns - runs.Count);
+            if (maxFillerRuns == 0) return;
+
+            int minRuns = Mathf.CeilToInt(budget / (float)HexStack.MaxAuthored);
+            if (minRuns > maxFillerRuns) return;          // cannot reach the total
+            if (minRuns > budget) return;                 // cannot give every run at least 1
+
+            int highest = Mathf.Min(maxFillerRuns, budget);
+            int count = rng.Next(minRuns, highest + 1);
+
+            int[] parts = SplitExactly(rng, budget, count);
+
+            for (int i = 0; i < parts.Length; i++)
+            {
+                int colour = PickFiller(rng, pool, runs[runs.Count - 1].colourId);
+
+                if (colour < 0)
+                {
+                    // No alternative colour left. Fold what remains into the run above if
+                    // it still fits, so the height stays exact; otherwise stop short and
+                    // let the caller report it.
+                    int remaining = 0;
+                    for (int k = i; k < parts.Length; k++) remaining += parts[k];
+
+                    StackSegment above = runs[runs.Count - 1];
+                    if (above.count + remaining <= HexStack.MaxAuthored)
+                    {
+                        above.count += remaining;
+                        runs[runs.Count - 1] = above;
+                    }
+                    return;
+                }
+
+                runs.Add(new StackSegment(colour, parts[i]));
+            }
+        }
+
+        /// <summary>Split <paramref name="total"/> into exactly N runs, each 1..MaxAuthored.</summary>
+        static int[] SplitExactly(System.Random rng, int total, int count)
+        {
+            var parts = new int[count];
+            for (int i = 0; i < count; i++) parts[i] = 1;
+
+            int remaining = total - count;
+            while (remaining > 0)
+            {
+                bool anyRoom = false;
+                for (int i = 0; i < count; i++)
+                    if (parts[i] < HexStack.MaxAuthored) { anyRoom = true; break; }
+                if (!anyRoom) break;
+
+                int pick = rng.Next(count);
+                if (parts[pick] >= HexStack.MaxAuthored) continue;
+
+                parts[pick]++;
+                remaining--;
+            }
+
+            return parts;
         }
 
         /// <summary>
@@ -144,6 +232,9 @@ namespace HexaGlide
 
             if (stack.Height > rules.maxStackHeight)
                 problems.Add($"height {stack.Height} exceeds {rules.maxStackHeight}");
+
+            if (rules.exactHeight && stack.Height != rules.maxStackHeight)
+                problems.Add($"height {stack.Height} is not the exact {rules.maxStackHeight} asked for");
 
             if (stack.SegmentCount > rules.maxColoursPerStack)
                 problems.Add($"{stack.SegmentCount} runs exceeds {rules.maxColoursPerStack}");

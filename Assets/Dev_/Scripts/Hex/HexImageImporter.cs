@@ -25,6 +25,10 @@ namespace HexaGlide
         [Tooltip("Most colours one stack may contain, counting the image colour on top.")]
         [Min(1)] public int maxColoursPerStack = 3;
 
+        [Tooltip("Make every stack exactly Max Stack Height tall. Off, filler sizes are " +
+                 "random and totals vary from cell to cell.")]
+        public bool exactHeight;
+
         [Tooltip("Allowed counts for the top run - the run whose colour reproduces the " +
                  "image. This also decides the room a rider can fill, since " +
                  "room = 10 - count, so it sets what the deck will generate for this cell.")]
@@ -116,7 +120,15 @@ namespace HexaGlide
                 topRunCounts = settings.topRunCounts,
                 fillerColours = filler.ToArray(),
                 seed = settings.seed,
+                exactHeight = settings.exactHeight,
             };
+
+            if (settings.exactHeight &&
+                !ExactHeightIsPossible(rules, filler, out string why))
+            {
+                problems.Add(why);
+                return false;
+            }
 
             // Sorted, so the serialized list is stable between imports and scene diffs
             // stay readable. CellSet's own order is not guaranteed.
@@ -189,6 +201,68 @@ namespace HexaGlide
             }
 
             return best;
+        }
+
+        /// <summary>
+        /// Whether every top run count can actually reach the exact height.
+        ///
+        /// Checked once up front, because the alternative is discovering it per cell and
+        /// reporting the same problem sixty times - or worse, quietly producing stacks of
+        /// the wrong height.
+        /// </summary>
+        static bool ExactHeightIsPossible(StackBuilder.Rules rules, List<int> filler, out string why)
+        {
+            why = null;
+
+            int[] tops = rules.topRunCounts != null && rules.topRunCounts.Length > 0
+                ? rules.topRunCounts
+                : new[] { 6, 9 };
+
+            int fillerRuns = Mathf.Max(0, rules.maxColoursPerStack - 1);
+
+            foreach (int t in tops)
+            {
+                int top = Mathf.Clamp(t, 1, HexStack.MaxAuthored);
+                int budget = rules.maxStackHeight - top;
+
+                if (budget < 0)
+                {
+                    why = $"Exact Height {rules.maxStackHeight} is smaller than a top run of {top}.";
+                    return false;
+                }
+
+                if (budget == 0) continue;
+
+                if (fillerRuns == 0)
+                {
+                    why = $"Exact Height {rules.maxStackHeight} needs {budget} more hexes under a " +
+                          $"top run of {top}, but Max Colours Per Stack is 1 so there is no room " +
+                          "for filler. Raise it to 2 or more.";
+                    return false;
+                }
+
+                int minRuns = Mathf.CeilToInt(budget / (float)HexStack.MaxAuthored);
+                if (minRuns > fillerRuns)
+                {
+                    why = $"Exact Height {rules.maxStackHeight} needs {budget} hexes under a top run " +
+                          $"of {top}. That takes at least {minRuns} filler runs, but Max Colours " +
+                          $"Per Stack of {rules.maxColoursPerStack} leaves room for only " +
+                          $"{fillerRuns}. Raise Max Colours Per Stack to {minRuns + 1}, or lower " +
+                          "Max Stack Height.";
+                    return false;
+                }
+
+                // Alternating runs need somewhere to alternate to.
+                if (minRuns >= 2 && filler.Count < 2)
+                {
+                    why = $"Exact Height {rules.maxStackHeight} needs at least {minRuns} filler runs " +
+                          $"under a top run of {top}, but only {filler.Count} filler colour is " +
+                          "allowed. Adjacent runs must differ, so add a second Filler Colour.";
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>Chosen indices, filtered to real ones. Empty means every index.</summary>
