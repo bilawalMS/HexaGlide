@@ -30,6 +30,13 @@ MonoBehaviour:
     pitchJitter: 0
     pitchStep: 0.06
     pitchStepCap: 8
+  stackToTray:
+    clips: []
+    volume: 1
+    pitch: 1
+    pitchJitter: 0
+    pitchStep: 0.06
+    pitchStepCap: 8
   hexShot:
     clips:
     - {fileID: 8300000, guid: 37714d31d89ba814fbf7091d894af738, type: 3}
@@ -47,8 +54,7 @@ MonoBehaviour:
     pitchStep: 0.06
     pitchStepCap: 8
   stackCleared:
-    clips:
-    - {fileID: 8300000, guid: fd59dc547947b7b4e9490f55d44c1dd7, type: 3}
+    clips: []
     volume: 1
     pitch: 1
     pitchJitter: 0
