@@ -81,6 +81,39 @@ namespace HexaGlide
         }
 
         /// <summary>A point on the arc. Exposed so a caller can preview the path.</summary>
+        /// <summary>
+        /// A point along a series of hops from <paramref name="from"/> to
+        /// <paramref name="to"/> - a bunny bouncing across, rather than one long lob.
+        ///
+        /// Each hop covers an equal share of the distance and gets its own parabola, with
+        /// <paramref name="decay"/> shrinking the height as it goes so the motion settles
+        /// instead of bouncing forever. <paramref name="hops"/> of 1 is exactly
+        /// <see cref="ArcPoint"/>.
+        ///
+        /// Horizontal progress is eased WITHIN each hop rather than across the whole
+        /// journey, which is what sells it: a hop should push off hard and land soft, and
+        /// easing the journey as a whole would instead make the middle hops rush past.
+        /// </summary>
+        public static Vector3 HopPoint(Vector3 from, Vector3 to, float height,
+                                       int hops, float decay, float t)
+        {
+            hops = Mathf.Max(1, hops);
+            t = Mathf.Clamp01(t);
+
+            if (hops == 1) return ArcPoint(from, to, height, t);
+
+            float scaled = t * hops;
+            int hop = Mathf.Min(Mathf.FloorToInt(scaled), hops - 1);
+            float local = scaled - hop;
+
+            Vector3 flat = Vector3.Lerp(from, to, (hop + EaseInOut(local)) / hops);
+
+            float hopHeight = height * Mathf.Pow(Mathf.Clamp01(decay), hop);
+            float lift = 4f * hopHeight * local * (1f - local);
+
+            return flat + new Vector3(0f, lift, 0f);
+        }
+
         public static Vector3 ArcPoint(Vector3 from, Vector3 to, float height, float t)
         {
             Vector3 flat = Vector3.Lerp(from, to, EaseInOut(t));

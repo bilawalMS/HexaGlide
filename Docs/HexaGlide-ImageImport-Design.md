@@ -1,6 +1,6 @@
 # HexaGlide — Image to Hex Board
 
-*Design, 2026-08-28. Status: agreed, not implemented.*
+*Design, 2026-08-28. Status: **implemented**. Section 5 was corrected after testing — see the note there.*
 
 Turn a source image into a level's starting stacks. Each board cell's **top run** takes
 the image's colour at that cell's position; the hexes underneath are generated filler.
@@ -107,9 +107,26 @@ A tie is broken by the sample nearest the hex centre.
 ## 5. Palette matching
 
 Distance is weighted Euclidean RGB, weights `(2, 4, 3)`, which approximates perceived
-difference far better than raw RGB at negligible cost. Matching is against
-`HexColorConfig.Entry.tint` — the editor swatch — not the material, since a material's
-colour may live under any property name.
+difference far better than raw RGB at negligible cost.
+
+**Corrected 2026-08-28.** This section originally said to match against
+`HexColorConfig.Entry.tint`, on the reasoning that a material's colour may live under any
+property name. The difficulty was real; the conclusion was wrong.
+
+**The tint is an editor swatch, and nobody kept it in sync with the materials.** Entry 7
+is named *Black* with a tint of `#464646`, a grey — but its material draws `#432D24`, a
+brown. Matching on tints picks colours the board does not show, and an imported picture
+comes out in the wrong palette. Measured on a real portrait: 39% of the board resolved to
+"Black" and rendered brown, with no readable face.
+
+So matching resolves the **material's** colour via `PaletteMatcher.DisplayColourOf`:
+`_Colour_1` first (this project's `ChipGradientEffect`), then `_BaseColor`, `_Color`,
+`_MainColor`, `_Tint`, then the first colour property the shader declares, and only then
+the tint, for an entry with no material at all. `PaletteMatcher.ResolveColours` does this
+once per import rather than per sample.
+
+Anything else reading palette colours should go through the same helper. The tints are
+decoration.
 
 **Allow-list.** Each palette index can be excluded per import. A level that should read
 in three colours matches against three, instead of scattering near-misses across all
@@ -120,10 +137,11 @@ pixel's alpha is below `backgroundAlpha`, or when its distance to `backgroundCol
 is below `backgroundTolerance`. Both default off; alpha is the usual route for pixel art
 on transparency.
 
-Known limitation, accepted for now: with the current eight colours, art containing both a
-skin tone and a hair amber collapses both onto Yellow. Measured on Bilawal's reference:
-`#FDBD0F` and `#F8C871` both match Yellow, at distances 35 and 65. The fix is more palette
-entries, which he has said he will add if needed. It is not a defect in this tool.
+Known limitation. The palette has no skin tone. Before the correction above, hair
+(`#FDBD0F`) and skin (`#F8C871`) both collapsed onto Yellow and the face vanished into the
+hair. Matching on rendered colours separates them — skin now resolves to *White* — but a
+grey-white face is a workaround, not a likeness. One entry near `#F0C08A` fixes it
+outright. Set the **material's `_Colour_1`**, not the tint, or matching will not see it.
 
 ---
 
@@ -236,6 +254,35 @@ One requirement for that design falls out of this one and should not be lost:
 
 Also out: preview window, dithering or error diffusion, automatic palette extension,
 and any change to board shape.
+
+---
+
+## 9a. Board size, learned in testing
+
+The importer reproduces the image onto whatever cells exist, so the board's cell count
+*is* the picture's resolution. This is the first thing to check when an import looks wrong.
+
+A source that is itself a hex mosaic ~30 tiles across carries roughly 700 tiles of detail.
+Onto a radius-4 board of 61 cells that is an 11:1 reduction, and no import setting recovers
+it — the result is honest mush. The same image on a radius-15 board of 721 cells reads
+clearly.
+
+| radius | cells |
+| --- | --- |
+| 4 | 61 |
+| 10 | 331 |
+| 15 | 721 |
+
+Two things follow, and neither is obvious:
+
+- **`BoardCamera` already solves the framing.** It fits every board and belt cell corner
+  into `viewportRect`, so a bigger board renders smaller tiles in the same screen area —
+  "more tiles, scaled down" needs no new feature. It is off by default so it never fights a
+  hand-tuned camera; run **HexaGlide > Debug > Auto-Frame Camera (one shot)**.
+- **Keep picture stacks short.** 721 cells at 15 tall is ~10,800 disc objects. The picture
+  is only the *top* disc, so `Max Stack Height` of 1-3 gives the same image at a fraction of
+  the cost. Also set `BoardStacks.showCounts = false`: a number stamped on every one of 663
+  tiles buries the image.
 
 ---
 

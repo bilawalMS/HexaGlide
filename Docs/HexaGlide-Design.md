@@ -253,7 +253,7 @@ between 4.20s and 4.60s.
 
 | Asset | Notes |
 | --- | --- |
-| **8 colour materials** | `Assets/Art/Material/0-red` … `7-black`. A level uses a subset. |
+| **Colour materials** | `Assets/Art/Material/0-red` … `9-pink`, ten as of 2026-08-28. A level uses a subset. The colour that renders is the material's **`_Colour_1`** (`ChipGradientEffect`), *not* `HexColorConfig.Entry.tint` — the tint is a stale editor swatch and the two disagree. |
 | **Cell.prefab** | `Assets/Art/Prefab/Cell.prefab` — one empty board cell. |
 | **Hexes.prefab** | `Assets/Art/Prefab/Hexes.prefab` — one hex disc with a TMP count label on top. |
 | **Cell.mat / DeadCell.mat** | Board cell and belt materials. |
@@ -261,6 +261,41 @@ between 4.20s and 4.60s.
 
 Measured from the authored mesh: circumradius **1.1155**, disc thickness **0.25**.
 Both are read off the prefabs at build time, so rescaling the art needs no code change.
+
+---
+
+## 7a. Sound
+
+Added 2026-08-28. Every sound lives in one asset, for the same reason the animation
+timings do: audio is retuned far more often than logic, and retuning it should not mean
+editing a component in a scene.
+
+| Piece | Where |
+| --- | --- |
+| `SoundConfig` | `Assets/Configs/SoundConfig.asset` — the clips and levels |
+| `GameSound` | component on `Board`, the only thing that touches an `AudioSource` |
+
+**Four events**, each a `Cue` with a clip **list**, volume, pitch and pitch jitter:
+
+| Cue | Fires |
+| --- | --- |
+| `click` | a tap that is accepted — `SendFromHand` / `SendFromTray`, after the checks, so a tap that cannot send stays silent |
+| `stackToBelt` | the stack arcing onto the belt — hooked in `Launch`, which both the hand and the tray board through |
+| `hexShot` | one hex leaving a rider, in `FlyHex` |
+| `merge` | a run popping, in `MergeAway` |
+
+Three decisions worth not re-litigating:
+
+- **Clips is a list, not one field.** A throw fires hex after hex, so a single shot sample
+  becomes obvious within seconds. Several clips plus a little pitch jitter is what stops it
+  sounding mechanical. One clip in the list behaves exactly like a single-clip field.
+- **Merge plays once per merge, not once per hex.** `MergeOne` runs per disc on a 0.05s
+  stagger; a sound there fires nine times in half a second.
+- **An empty clip list is deliberately silent**, which is how the overlap between `click`
+  and `stackToBelt` is settled — they fire at the same instant on a successful tap, so fill
+  in whichever you want and leave the other empty. No code change either way.
+
+Audio cannot break the game: no config, no clips, or no component at all is silence.
 
 ---
 

@@ -23,6 +23,9 @@ namespace HexaGlide
         public PlayerDeck playerDeck;
         public WaitingTray waitingTray;
 
+        [Tooltip("Plays the sound effects. Optional - without one the game is silent.")]
+        public GameSound sound;
+
         [Header("Rules")]
         public GameRules rules = new GameRules();
 
@@ -121,6 +124,9 @@ namespace HexaGlide
             if (playerDeck == null) playerDeck = GetComponentInChildren<PlayerDeck>();
             if (waitingTray == null) waitingTray = GetComponentInChildren<WaitingTray>();
 
+            if (sound == null) sound = GetComponent<GameSound>();
+            if (sound == null) sound = GetComponentInChildren<GameSound>();
+
             // The deck animates at the game's pace, not its own, so the config goes across
             // rather than the deck keeping a separate copy of the timings.
             if (playerDeck != null) playerDeck.anim = Anim;
@@ -170,6 +176,9 @@ namespace HexaGlide
             HexStack cargo = playerDeck.Take(column);
             if (cargo == null || cargo.IsEmpty) return false;
 
+            // After the checks, so a tap that cannot send stays silent.
+            if (sound != null) sound.PlayClick();
+
             Launch(cargo, from);
             return true;
         }
@@ -195,6 +204,10 @@ namespace HexaGlide
         {
             if (_path == null || !_path.IsValid) RebuildPath();
             if (_path == null || !_path.IsValid) return;
+
+            // Here rather than in the callers: both the hand and the tray board through
+            // Launch, and the sound belongs to the arc, not to which slot it came from.
+            if (sound != null) sound.PlayStackToBelt();
 
             Transform root = StackView.Root(transform, RiderRootName);
 
@@ -336,6 +349,8 @@ namespace HexaGlide
             if (mat != null) StackView.Recolour(hex, mat);
             StackView.SetLabel(hex, null);   // a hex in flight is one hex, not a count
 
+            if (sound != null) sound.PlayHexShot();
+
             // One multiplier over both, so speeding the throw up keeps the rhythm of
             // hop-and-settle rather than turning it into a slide with pauses.
             float speed = Mathf.Max(0.01f, Anim.hexSpeed);
@@ -380,6 +395,10 @@ namespace HexaGlide
 
             Transform root = StackView.Root(transform, MergeRootName);
             Vector3 basePos = grid.Layout.ToWorld(coord);
+
+            // Once for the whole merge. MergeOne runs per disc on a stagger, so a sound
+            // there would fire nine times in half a second.
+            if (sound != null) sound.PlayMerge();
 
             for (int i = 0; i < colours.Count; i++)
             {
@@ -544,8 +563,11 @@ namespace HexaGlide
             if (rider != null)
             {
                 Vector3 to = waitingTray.transform.TransformPoint(waitingTray.PositionOf(slot));
-                yield return HexTween.Arc(rider.transform, rider.transform.position, to,
-                                          Anim.boardingArc, Scaled(Anim.leavingSeconds));
+
+                // The same pour as boarding, so a stack behaves the same whether it is
+                // joining the belt or parking off it.
+                yield return StackPour.Play(rider.transform, rider.transform.position, to,
+                                            Anim.boardingPour);
             }
 
             // Reveal before destroying the rider, so there is never a frame with neither.

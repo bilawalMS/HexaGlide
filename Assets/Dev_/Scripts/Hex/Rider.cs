@@ -93,16 +93,22 @@ namespace HexaGlide
             StartCoroutine(Board(from));
         }
 
-        /// <summary>The hop from hand or tray onto the belt.</summary>
+        /// <summary>
+        /// The hop from the hand or the tray onto the belt.
+        ///
+        /// The stack does not travel as a block. Its discs leave one at a time and string
+        /// out along a shared arc, turning onto their edges through the middle of it and
+        /// piling back up on arrival. Shared with the spent rider parking back into the
+        /// tray, so a stack behaves the same whichever way it is travelling.
+        /// </summary>
         IEnumerator Board(Vector3 from)
         {
             Vector3 to = BeltPoint();
+
+            PourProfile pour = _game != null ? _game.Anim.boardingPour : null;
+
             transform.position = from;
-
-            float duration = _game != null ? _game.Scaled(_game.Anim.boardingSeconds) : 0.35f;
-            float height = _game != null ? _game.Anim.boardingArc : 1.5f;
-
-            yield return HexTween.Arc(transform, from, to, height, duration);
+            yield return StackPour.Play(transform, from, to, pour);
 
             State = Outcome.Riding;
         }

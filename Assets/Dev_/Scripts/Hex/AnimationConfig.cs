@@ -28,6 +28,12 @@ namespace HexaGlide
         [Tooltip("Height of that hop.")]
         [Min(0f)] public float boardingArc = 1.6f;
 
+        [Tooltip("How a stack pours from one place to another - out of the hand, out of " +
+                 "the tray, and back into it. The discs leave one at a time and string out " +
+                 "along a shared arc rather than the stack moving as a block. Traced from " +
+                 "HexaSort's rainbow clip; see StackPour.")]
+        public PourProfile boardingPour = new PourProfile();
+
         [Header("Throwing")]
         [Tooltip("Seconds a thrown hex takes to cross one cell, before the speed multipliers.")]
         [Min(0.01f)] public float hexHopSeconds = 0.14f;

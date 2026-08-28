@@ -10,6 +10,17 @@
 
 **Spec:** `Docs/HexaGlide-ImageImport-Design.md`
 
+**Status: executed 2026-08-28.** All six tasks are implemented and verified. Two things
+were discovered during execution and are NOT reflected in the task text below:
+
+1. Task 1's `allowed.Contains(i)` does not compile — `IReadOnlyList<int>` has no
+   `Contains`. The shipped code uses an explicit loop.
+2. Matching against `Entry.tint` was wrong and has been reversed; see the correction in
+   §5 of the spec. The shipped `PaletteMatcher` resolves the material's colour.
+
+An `Exact Height` option was added afterwards, at Bilawal's request, so every stack can be
+the same total height. It is not in the tasks below.
+
 ## Global Constraints
 
 - **No run may exceed 9.** `HexStack.MaxAuthored = 9`; a run of `PopAt = 10` has already popped.
