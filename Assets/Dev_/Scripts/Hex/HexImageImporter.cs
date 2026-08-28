@@ -100,6 +100,10 @@ namespace HexaGlide
                 return false;
             }
 
+            // Resolved once: these are the colours the board actually renders, which are
+            // not the config's tint swatches.
+            Color[] rendered = PaletteMatcher.ResolveColours(palette);
+
             var cells = new List<HexCoord>(grid.CellSet);
 
             if (!HexImageSampler.TryBuild(grid, cells, settings.sourceImage,
@@ -139,7 +143,7 @@ namespace HexaGlide
 
             foreach (HexCoord c in cells)
             {
-                int colour = Vote(perCell[c], palette, allowed, settings);
+                int colour = Vote(perCell[c], rendered, allowed, settings);
 
                 if (colour == PaletteMatcher.Background) { background++; continue; }
 
@@ -177,7 +181,7 @@ namespace HexaGlide
         /// A tie goes to the centre sample, which is index 0 - so a hex sitting exactly on
         /// a colour boundary takes the colour under its middle rather than an arbitrary one.
         /// </summary>
-        static int Vote(Color[] samples, HexColorConfig palette, List<int> allowed,
+        static int Vote(Color[] samples, Color[] palette, List<int> allowed,
                         ImageImportSettings s)
         {
             var tally = new Dictionary<int, int>();

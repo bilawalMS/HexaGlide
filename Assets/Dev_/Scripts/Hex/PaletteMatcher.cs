@@ -31,6 +31,84 @@ namespace HexaGlide
         }
 
         /// <summary>
+        /// The colour a palette entry actually renders as.
+        ///
+        /// NOT the tint. The tint is an editor swatch, and in this project nobody kept it
+        /// in sync with the materials - entry 7 is called Black with a grey tint of
+        /// #464646, but its material draws #432D24, a brown. Matching on tints therefore
+        /// picks colours that are not the ones the board shows, and the imported picture
+        /// comes out in the wrong palette.
+        ///
+        /// The material wins; the tint is only a fallback for an entry with no material.
+        /// </summary>
+        public static Color DisplayColourOf(HexColorConfig.Entry entry)
+        {
+            if (entry == null) return Color.magenta;
+            Material m = entry.material;
+            if (m == null) return entry.tint;
+
+            // Named first, because a shader may expose several colours and the first one
+            // declared is not necessarily the albedo - ChipGradientEffect also has
+            // _Colour_2 and _Specular_Colour.
+            string[] preferred = { "_Colour_1", "_BaseColor", "_Color", "_MainColor", "_Tint" };
+            for (int i = 0; i < preferred.Length; i++)
+                if (m.HasProperty(preferred[i])) return m.GetColor(preferred[i]);
+
+            Shader sh = m.shader;
+            if (sh != null)
+            {
+                for (int i = 0; i < sh.GetPropertyCount(); i++)
+                {
+                    if (sh.GetPropertyType(i) != UnityEngine.Rendering.ShaderPropertyType.Color) continue;
+                    return m.GetColor(sh.GetPropertyName(i));
+                }
+            }
+
+            return entry.tint;
+        }
+
+        /// <summary>
+        /// Every palette entry's rendered colour, resolved once.
+        ///
+        /// Resolving per sample would mean a shader property lookup for every colour of
+        /// every sample of every cell - tens of thousands on a large board.
+        /// </summary>
+        public static Color[] ResolveColours(HexColorConfig palette)
+        {
+            if (palette == null) return new Color[0];
+
+            var colours = new Color[palette.Count];
+            for (int i = 0; i < palette.Count; i++) colours[i] = DisplayColourOf(palette.Get(i));
+            return colours;
+        }
+
+        /// <summary>
+        /// The nearest allowed index among already-resolved colours, or
+        /// <see cref="Background"/>.
+        /// </summary>
+        public static int Match(Color c, IReadOnlyList<Color> palette, IReadOnlyList<int> allowed,
+                                float backgroundAlpha, bool useColourKey,
+                                Color backgroundColor, float backgroundTolerance)
+        {
+            if (palette == null || palette.Count == 0) return Background;
+            if (c.a < backgroundAlpha) return Background;
+            if (useColourKey && Distance(c, backgroundColor) <= backgroundTolerance) return Background;
+
+            int best = Background;
+            float bestDistance = float.MaxValue;
+
+            for (int i = 0; i < palette.Count; i++)
+            {
+                if (!IsAllowed(allowed, i)) continue;
+
+                float d = Distance(c, palette[i]);
+                if (d < bestDistance) { bestDistance = d; best = i; }
+            }
+
+            return best;
+        }
+
+        /// <summary>
         /// The nearest allowed palette index, or <see cref="Background"/>.
         ///
         /// <paramref name="allowed"/> restricts which indices may be matched, and an empty
@@ -56,7 +134,7 @@ namespace HexaGlide
                 HexColorConfig.Entry entry = palette.Get(i);
                 if (entry == null) continue;
 
-                float d = Distance(c, entry.tint);
+                float d = Distance(c, DisplayColourOf(entry));
                 if (d < bestDistance)
                 {
                     bestDistance = d;
