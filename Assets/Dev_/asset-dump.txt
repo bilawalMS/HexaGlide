@@ -1,0 +1,72 @@
+=== PREFAB Assets/Art/Prefab/Cell.prefab ===
+  'Cell'  pos=(0.000, 0.000, 0.000) rot=(0.0, 0.0, 0.0) scale=(1.000, 1.000, 1.000)
+     components: Transform, MeshFilter, MeshRenderer
+     materials: Lit
+  BOUNDS size = (2.1290, 0.2500, 1.9321)   centre = (0.0000, 0.0000, 0.0000)
+  X/Z ratio = 1.1019   [flat-top = 1.1547, pointy-top = 0.8660]
+  implied circumradius: flat-top 1.0645, pointy-top 1.2292
+  MESH 'hexa_025' verts=146 localBounds=(2.1290, 0.2500, 1.9321)
+  top-face vertex angles mod 60: 2.1, 6.1, 53.9, 57.9
+     ~0 or ~60  => FLAT-TOP        ~30 => POINTY-TOP
+
+=== PREFAB Assets/Art/Prefab/Hexes.prefab ===
+  'Hexes'  pos=(0.000, 0.000, 0.000) rot=(0.0, 0.0, 0.0) scale=(1.000, 1.000, 1.000)
+     components: Transform, MeshFilter, MeshRenderer
+     materials: Lit
+    'Text (TMP)'  pos=(0.000, 0.159, 0.000) rot=(90.0, 0.0, 0.0) scale=(1.000, 1.000, 1.000)
+       components: RectTransform, MeshRenderer, TextMeshPro
+       materials: LilitaOne-Regular SDF Material
+  BOUNDS size = (2.1290, 0.2840, 1.9321)   centre = (0.0000, 0.0170, 0.0000)
+  X/Z ratio = 1.1019   [flat-top = 1.1547, pointy-top = 0.8660]
+  implied circumradius: flat-top 1.0645, pointy-top 1.2292
+  MESH 'hexa_025' verts=146 localBounds=(2.1290, 0.2500, 1.9321)
+  top-face vertex angles mod 60: 2.1, 6.1, 53.9, 57.9
+     ~0 or ~60  => FLAT-TOP        ~30 => POINTY-TOP
+
+=== CAMERA (current scene) ===
+  position   (0.0000, 27.1892, -18.7325)
+  rotation   (65.0000, 0.0000, 0.0000)
+  ortho      True   size 18.3142
+  fov        42.000
+  clear      SolidColor   bg RGBA(0.188, 0.220, 0.314, 1.000)
+  BoardCamera present: False
+=== MATERIAL SHADER RESOLUTION ===
+  ok     0-red.mat        -> Universal Render Pipeline/Autodesk Interactive/AutodeskInteractive-Volx
+  ok     1-green.mat      -> Universal Render Pipeline/Autodesk Interactive/AutodeskInteractive-Volx
+  ok     2-blue.mat       -> Universal Render Pipeline/Autodesk Interactive/AutodeskInteractive-Volx
+  ok     3-yellow.mat     -> Universal Render Pipeline/Autodesk Interactive/AutodeskInteractive-Volx
+  ok     4-purple.mat     -> Universal Render Pipeline/Autodesk Interactive/AutodeskInteractive-Volx
+  ok     5-aqua.mat       -> Universal Render Pipeline/Autodesk Interactive/AutodeskInteractive-Volx
+  ok     6-white.mat      -> Universal Render Pipeline/Autodesk Interactive/AutodeskInteractive-Volx
+  ok     7-black.mat      -> Universal Render Pipeline/Autodesk Interactive/AutodeskInteractive-Volx
+  ok     AutodeskInteractive-Volx.shadergraph -> Universal Render Pipeline/Autodesk Interactive/AutodeskInteractive-Volx
+  ok     Cell.mat         -> Universal Render Pipeline/Lit
+  ok     DeadCell.mat     -> Universal Render Pipeline/Lit
+
+=== SCENE SAMPLE ===
+  HexGrid  hexSize=1.1155 spacing=1 cells=61 belt=30
+  cellPrefab=Cell hexPrefab=Hexes
+  cellMaterial=Cell beltMaterial=DeadCell
+  [Cells] children=61 activeSelf=True
+     'Cell (-4,0)' active=True worldPos=(-6.693, 0.000, -3.864) scale=(1.000, 1.000, 1.000)
+        renderer.enabled=True bounds=(2.129, 0.250, 1.932)
+        material=Cell shader=Universal Render Pipeline/Lit queue=2000
+        _BaseColor=RGBA(0.953, 0.953, 0.953, 1.000)
+        _Color=RGBA(0.953, 0.953, 0.953, 1.000)
+     'Cell (-4,1)' active=True worldPos=(-6.693, 0.000, -1.932) scale=(1.000, 1.000, 1.000)
+        renderer.enabled=True bounds=(2.129, 0.250, 1.932)
+        material=Cell shader=Universal Render Pipeline/Lit queue=2000
+        _BaseColor=RGBA(0.953, 0.953, 0.953, 1.000)
+        _Color=RGBA(0.953, 0.953, 0.953, 1.000)
+  [Belt] children=30 activeSelf=True
+     'Belt 00 (0,-5)' active=True worldPos=(0.000, -0.050, -9.660) scale=(1.000, 1.000, 1.000)
+        renderer.enabled=True bounds=(2.129, 0.250, 1.932)
+        material=DeadCell shader=Universal Render Pipeline/Lit queue=3000
+        _BaseColor=RGBA(0.830, 0.779, 0.779, 0.129)
+        _Color=RGBA(0.830, 0.779, 0.779, 0.129)
+     'Belt 01 (1,-5)' active=True worldPos=(1.673, -0.050, -8.694) scale=(1.000, 1.000, 1.000)
+        renderer.enabled=True bounds=(2.129, 0.250, 1.932)
+        material=DeadCell shader=Universal Render Pipeline/Lit queue=3000
+        _BaseColor=RGBA(0.830, 0.779, 0.779, 0.129)
+        _Color=RGBA(0.830, 0.779, 0.779, 0.129)
+
