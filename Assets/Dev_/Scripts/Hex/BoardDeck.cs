@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -10,9 +9,11 @@ namespace HexaGlide
         [Tooltip("Start again from the top of the authored list, forever.")]
         LoopAuthored,
 
-        [Tooltip("Generate stacks from what is actually on the board: a colour that is " +
-                 "present, and a count that can be used.")]
-        GenerateFromBoard,
+        [Tooltip("The entries above are the whole supply. When they run out nothing more " +
+                 "is dealt and the hand runs down - which is what finishing a level looks " +
+                 "like. Fill the list with Top Up so it holds exactly enough to clear the " +
+                 "board; nothing is ever worked out during play.")]
+        DeckOnly,
     }
 
     /// <summary>
@@ -23,10 +24,15 @@ namespace HexaGlide
     /// authored</b>. That is the strongest difficulty lever there is, and the one part of
     /// supply that is deliberately hand-placed.
     ///
-    /// After those, cards are <b>built from the board</b>: a colour standing on top of
-    /// some stack, and a count that exactly fills one of their rooms. Supply is endless
-    /// either way, so a level is never lost on running out of hexes - only on jamming
-    /// the tray.
+    /// After those, cards are <b>worked out from the board</b>: the room left in every run
+    /// is added up, what the player already holds is subtracted, and the rest is dealt
+    /// until the total is met - then the deck is done. Nothing is rolled, so a deck built
+    /// twice from the same board is the same deck, and supply is finite by construction:
+    /// exactly enough to clear the level and not one hex more.
+    ///
+    /// Use <see cref="BuildCompleteDeck"/> or <see cref="TopUpDeck"/> to write that supply
+    /// into <see cref="entries"/> up front, which is the normal way to set a level up -
+    /// play then reads a fixed list and never computes supply mid-move.
     ///
     /// Until level assets exist this lives on a serialized component beside
     /// <see cref="BoardStacks"/>, so saving the scene preserves the work.
@@ -38,22 +44,36 @@ namespace HexaGlide
         [Tooltip("The draw order. Loops back to the top when exhausted.")]
         public List<HexStack> entries = new List<HexStack>();
 
+        [Tooltip("How many of the entries above are hand-authored. Set the first time the " +
+                 "deck is built out; -1 means every entry is authored. Building again trims " +
+                 "back to this before appending, so it never doubles the deck - and the " +
+                 "authored cards are never touched, reordered or regenerated.")]
+        public int authoredCount = -1;
+
         [Header("Hand")]
         [Tooltip("Columns in the hand. The reference plays 3 columns of 3, front row tappable.")]
         [Min(1)] public int handColumns = 3;
 
-        [Tooltip("How deep each hand column is.")]
+        [Tooltip("How deep each hand column is. Ignored when Show Whole Deck is on.")]
         [Min(1)] public int handRows = 3;
 
-        [Header("Supply")]
-        [Tooltip("What happens once the authored list above is used up. Generated cards " +
-                 "always follow the board - a colour on top of a stack, and a count that " +
-                 "exactly fills one of them. The authored cards above are never touched.")]
-        public SupplyMode afterAuthored = SupplyMode.GenerateFromBoard;
+        [Tooltip("Grow the rows until the entire deck is on screen at once, instead of " +
+                 "showing a fixed few and queueing the rest off-screen. The front of each " +
+                 "column is still the only tappable stack - this changes what you can see, " +
+                 "not what you can do. Worth turning on with a deck built out by Build " +
+                 "Complete Deck, where the whole supply is known up front.")]
+        public bool showWholeDeck = false;
 
-        [Tooltip("Seed for generation. A fixed seed keeps the level reproducible, which is " +
-                 "what makes a result worth reporting; 0 means a different run every time.")]
-        public int randomSeed = 20260827;
+        [Header("Supply")]
+        [Tooltip("What happens once the authored list above is used up. The authored cards " +
+                 "are never touched either way.")]
+        public SupplyMode afterAuthored = SupplyMode.DeckOnly;
+
+        [Tooltip("Largest generated card. The board's rooms do not " +
+                 "have to be filled one card each - a tall card feeds room after room as " +
+                 "it laps, so 10 green means one rider clearing ten stacks instead of ten " +
+                 "riders clearing one each. Lower it for more, smaller riders.")]
+        [Min(1)] public int maxCardHeight = 10;
 
         HexGrid _grid;
         BoardStacks _stacks;
@@ -79,10 +99,65 @@ namespace HexaGlide
         }
         public BoardStacks Stacks => _stacks != null ? _stacks : _stacks = GetComponent<BoardStacks>();
 
+        HexaGlideGame _game;
+
+        /// <summary>
+        /// The rules in force, for the pop threshold and what a pop takes with it. Looked up
+        /// the same way the grid is - supply has to agree with the rules the board is played
+        /// under, or a plan that says "6 more blue" is answering a different game.
+        /// </summary>
+        GameRules Rules
+        {
+            get
+            {
+                if (_game == null) _game = GetComponentInParent<HexaGlideGame>();
+#if UNITY_2023_1_OR_NEWER
+                if (_game == null) _game = FindFirstObjectByType<HexaGlideGame>();
+#else
+                if (_game == null) _game = FindObjectOfType<HexaGlideGame>();
+#endif
+                return _game != null ? _game.rules : null;
+            }
+        }
+
+        /// <summary>The run length that pops, from the rules when there are any.</summary>
+        public int PopAt
+        {
+            get
+            {
+                GameRules r = Rules;
+                return r != null ? Mathf.Max(2, r.popAt) : HexStack.PopAt;
+            }
+        }
+
+        PopMode Popping
+        {
+            get
+            {
+                GameRules r = Rules;
+                return r != null ? r.popping : PopMode.TopRunOnly;
+            }
+        }
+
         public int Count => entries?.Count ?? 0;
 
         /// <summary>How many stacks the hand holds at once.</summary>
-        public int HandSize => Mathf.Max(1, handColumns) * Mathf.Max(1, handRows);
+        /// <summary>
+        /// Rows the hand actually shows: <see cref="handRows"/> normally, or however many it
+        /// takes to fit every card when <see cref="showWholeDeck"/> is on.
+        /// </summary>
+        public int HandRows
+        {
+            get
+            {
+                if (!showWholeDeck) return Mathf.Max(1, handRows);
+
+                int columns = Mathf.Max(1, handColumns);
+                return Mathf.Max(1, (Count + columns - 1) / columns);   // round up
+            }
+        }
+
+        public int HandSize => Mathf.Max(1, handColumns) * HandRows;
 
         // ------------------------------------------------------------------
         // Drawing
@@ -109,88 +184,19 @@ namespace HexaGlide
         {
             if (position < 0) position = 0;
 
-            // Authored cards are handed out exactly as written. They are the designer's
-            // opening, and second-guessing them would take away the one part of supply
-            // that is deliberately hand-placed.
+            // Every card comes from the list, exactly as written. The list is the level's
+            // supply - worked out by Top Up while authoring, never during play - so there is
+            // nothing here that could invent a card the designer did not put there.
             if (position < Count) return entries[position]?.Clone();
 
             if (afterAuthored == SupplyMode.LoopAuthored)
                 return Count == 0 ? null : entries[position % Count]?.Clone();
 
-            // Past the authored list, every card is built from the board.
-            return Generate(position);
+            // Deck Only, and any stale value: past the end there is nothing. Null is the
+            // answer, not a failure - the deck is spent and the hand runs down, which is
+            // what the end of a level looks like.
+            return null;
         }
-
-        /// <summary>
-        /// Build a card from the board: a colour standing on top of some stack, and a
-        /// count that exactly fills one of that colour's rooms.
-        ///
-        /// This runs per draw rather than once, so supply tracks the board as it changes -
-        /// a board of 9s deals 1s, and the moment a 2 appears it deals an 8.
-        ///
-        /// Exact fits, not merely counts that fit: a send then pops a run and empties the
-        /// rider together. A rider that cannot empty is not a harder card, it is one that
-        /// rides a lap, parks, and takes a tray slot out of play for good.
-        /// </summary>
-        HexStack Generate(int position)
-        {
-            Dictionary<int, List<int>> rooms = ReachableRooms();
-
-            // Nothing reachable: the level is won, or every colour is buried. Fall back to
-            // the authored list rather than inventing a colour that cannot exist.
-            if (rooms.Count == 0)
-                return Count == 0 ? null : entries[position % Count]?.Clone();
-
-            System.Random rng = RngFor(position);
-
-            var colours = new List<int>(rooms.Keys);
-            colours.Sort();   // a dictionary has no order; sort so a seed means one thing
-
-            int colour = colours[rng.Next(colours.Count)];
-            List<int> options = rooms[colour];
-
-            return new HexStack(colour, options[rng.Next(options.Count)]);
-        }
-
-        /// <summary>
-        /// Room left in every stack, grouped by the colour on top of it.
-        ///
-        /// Only top runs count: a colour buried under another run cannot be delivered into
-        /// until the run above it pops, so a rider of that colour would have nowhere to go.
-        /// </summary>
-        Dictionary<int, List<int>> ReachableRooms()
-        {
-            var rooms = new Dictionary<int, List<int>>();
-            if (Stacks?.starts == null) return rooms;
-
-            foreach (StackData s in Stacks.starts)
-            {
-                if (s == null || s.IsEmpty) continue;
-                if (!s.TryTop(out StackSegment top)) continue;
-
-                int room = HexStack.PopAt - top.count;
-                if (room <= 0) continue;
-
-                if (!rooms.TryGetValue(top.colourId, out List<int> list))
-                    rooms[top.colourId] = list = new List<int>();
-
-                list.Add(room);
-            }
-
-            return rooms;
-        }
-
-        /// <summary>
-        /// Stable per draw position, so re-dealing in the editor shows the same cards
-        /// instead of reshuffling every time the inspector is touched.
-        /// </summary>
-        System.Random RngFor(int position)
-        {
-            if (randomSeed == 0) return new System.Random(Environment.TickCount + position);
-
-            unchecked { return new System.Random(randomSeed * 397 + position); }
-        }
-
 
         /// <summary>The opening hand: the first <see cref="HandSize"/> draws, as copies.</summary>
         public List<HexStack> DealOpeningHand()
@@ -205,6 +211,143 @@ namespace HexaGlide
         // ------------------------------------------------------------------
         // Authoring
         // ------------------------------------------------------------------
+
+        /// <summary>Hexes of each colour the deck currently supplies, counting every run.</summary>
+        public Dictionary<int, int> SuppliedByColour()
+        {
+            var supplied = new Dictionary<int, int>();
+            if (entries == null) return supplied;
+
+            foreach (HexStack e in entries)
+            {
+                if (e?.segments == null) continue;
+
+                foreach (StackSegment seg in e.segments)
+                {
+                    supplied.TryGetValue(seg.colourId, out int have);
+                    supplied[seg.colourId] = have + seg.count;
+                }
+            }
+
+            return supplied;
+        }
+
+        /// <summary>
+        /// How the deck measures up against the board: what it is missing, and what it has
+        /// spare. Both matter - short means the level cannot be finished, spare means riders
+        /// that can only park in the tray.
+        /// </summary>
+        public void SupplyBalance(out Dictionary<int, int> shortfall,
+                                  out Dictionary<int, int> surplus,
+                                  out int needed, out int held)
+        {
+            shortfall = new Dictionary<int, int>();
+            surplus = new Dictionary<int, int>();
+            needed = 0;
+            held = 0;
+
+            Dictionary<int, int> need = BoardSupply.Need(Stacks, PopAt, Popping);
+            Dictionary<int, int> supplied = SuppliedByColour();
+
+            foreach (KeyValuePair<int, int> kv in need)
+            {
+                needed += kv.Value;
+                supplied.TryGetValue(kv.Key, out int have);
+                if (kv.Value > have) shortfall[kv.Key] = kv.Value - have;
+            }
+
+            foreach (KeyValuePair<int, int> kv in supplied)
+            {
+                held += kv.Value;
+                need.TryGetValue(kv.Key, out int want);
+                if (kv.Value > want) surplus[kv.Key] = kv.Value - want;
+            }
+        }
+
+        /// <summary>
+        /// Add whatever the deck is short of, and nothing else.
+        ///
+        /// Unlike <see cref="BuildCompleteDeck"/> this never removes an entry, so cards added
+        /// or edited by hand survive it - which is the point. Everything already in the list
+        /// counts as supply, so pressing it twice adds nothing the second time.
+        ///
+        /// <see cref="authoredCount"/> is moved to cover everything that was in the list
+        /// before the top-up, so Reset To Authored afterwards gives back exactly the deck as
+        /// it stood a moment ago rather than throwing hand-made edits away.
+        /// </summary>
+        [ContextMenu("Top Up Deck")]
+        public void TopUpDeckMenu() => TopUpDeck();
+
+        public int TopUpDeck()
+        {
+            entries ??= new List<HexStack>();
+
+            var have = new List<HexStack>();
+            foreach (HexStack e in entries) if (e != null) have.Add(e);
+
+            List<HexStack> plan = BoardSupply.PlanAll(Stacks, PopAt, Popping, have, maxCardHeight);
+            if (plan.Count == 0) return 0;
+
+            authoredCount = entries.Count;
+            entries.AddRange(plan);
+
+#if UNITY_EDITOR
+            UnityEditor.EditorUtility.SetDirty(this);
+#endif
+            return plan.Count;
+        }
+
+        /// <summary>
+        /// Fill the deck out with everything still needed to clear the board, once, so play
+        /// never has to recompute supply mid-move.
+        ///
+        /// The authored cards stay exactly as written and stay first - they are the
+        /// designer's opening, and <see cref="authoredCount"/> remembers where they end so
+        /// this can be run again after the board is edited without the generated tail
+        /// piling up. Everything after them is the plan from <see cref="BoardSupply"/>, in
+        /// the order it becomes playable.
+        /// </summary>
+        [ContextMenu("Build Complete Deck")]
+        public void BuildCompleteDeckMenu() => BuildCompleteDeck();
+
+        public int BuildCompleteDeck()
+        {
+            entries ??= new List<HexStack>();
+
+            // First run: whatever is in the list now is the authored opening.
+            if (authoredCount < 0) authoredCount = entries.Count;
+
+            int keep = Mathf.Clamp(authoredCount, 0, entries.Count);
+            if (entries.Count > keep) entries.RemoveRange(keep, entries.Count - keep);
+
+            var authored = new List<HexStack>();
+            foreach (HexStack e in entries) if (e != null) authored.Add(e);
+
+            List<HexStack> plan = BoardSupply.PlanAll(Stacks, PopAt, Popping, authored, maxCardHeight);
+            entries.AddRange(plan);
+
+#if UNITY_EDITOR
+            UnityEditor.EditorUtility.SetDirty(this);
+#endif
+            return plan.Count;
+        }
+
+        /// <summary>Throw the generated tail away and leave only the authored cards.</summary>
+        [ContextMenu("Reset To Authored")]
+        public void ResetToAuthored()
+        {
+            if (entries == null || authoredCount < 0) return;
+
+            int keep = Mathf.Clamp(authoredCount, 0, entries.Count);
+            if (entries.Count > keep) entries.RemoveRange(keep, entries.Count - keep);
+
+#if UNITY_EDITOR
+            UnityEditor.EditorUtility.SetDirty(this);
+#endif
+        }
+
+        /// <summary>How many entries are the generated tail rather than authored.</summary>
+        public int GeneratedCount => authoredCount < 0 ? 0 : Mathf.Max(0, Count - authoredCount);
 
         public void Add(HexStack entry)
         {
@@ -275,21 +418,23 @@ namespace HexaGlide
                     s?.CollectColours(onBoard);
 
             HexColorConfig colours = Grid != null ? Grid.colours : null;
-            bool generating = afterAuthored == SupplyMode.GenerateFromBoard;
+            bool generating = afterAuthored != SupplyMode.LoopAuthored;
 
             if (Count == 0 && !generating)
             {
                 // Looping, so "empty" is not "no more cards" - it is a hand that can never
                 // refill, with no way to make progress.
                 problems.Add("Deck is empty and set to loop, so it deadlocks the level. " +
-                             "Author some cards, or switch After Authored to Generate From Board.");
+                             "Author some cards, or switch After Authored to Complete The Board.");
                 return problems;
             }
 
             if (generating && onBoard.Count == 0)
-                problems.Add("Nothing is on the board, so there is no colour to generate from.");
+                problems.Add("Nothing is on the board, so there is nothing to supply.");
 
-            if (Count < HandSize)
+            // Meaningless when the hand is sized to the deck: the last row is simply
+            // allowed to be short.
+            if (Count < HandSize && !showWholeDeck)
             {
                 string tail = generating
                     ? $"the remaining {HandSize - Count} are generated from the board."
@@ -314,6 +459,46 @@ namespace HexaGlide
 
             return problems;
         }
+
+        /// <summary>
+        /// What is still needed to clear the board, as text. Answers "does this level add
+        /// up?" without playing it - the question the random generator could never be asked,
+        /// because its answer was always "endlessly".
+        /// </summary>
+        public string SupplyReport()
+        {
+            HexColorConfig cols = Grid != null ? Grid.colours : null;
+
+            var authored = new List<HexStack>();
+            if (entries != null)
+                foreach (HexStack e in entries) if (e != null) authored.Add(e);
+
+            Dictionary<int, int> need = BoardSupply.Need(Stacks, PopAt, Popping);
+
+            var sb = new System.Text.StringBuilder();
+            int total = 0;
+            foreach (KeyValuePair<int, int> kv in need) total += kv.Value;
+
+            sb.Append("To clear the board: ").Append(total).Append(" hexes");
+            foreach (KeyValuePair<int, int> kv in need)
+                sb.Append("\n  ").Append(Name(cols, kv.Key)).Append(" x").Append(kv.Value);
+
+            List<HexStack> plan = BoardSupply.PlanAll(Stacks, PopAt, Popping, authored, maxCardHeight);
+
+            int planned = 0;
+            foreach (HexStack c in plan) planned += c.Height;
+
+            sb.Append("\nAuthored: ").Append(TotalHexes()).Append(" hexes in ").Append(Count).Append(" cards");
+            sb.Append("\nStill to generate: ").Append(planned).Append(" hexes in ").Append(plan.Count).Append(" cards");
+            foreach (HexStack c in plan)
+                if (c.TryTop(out StackSegment t))
+                    sb.Append("\n  ").Append(t.count).Append("x ").Append(Name(cols, t.colourId));
+
+            return sb.ToString();
+        }
+
+        [ContextMenu("Log Supply Report")]
+        void LogSupplyReport() => Debug.Log(SupplyReport(), this);
 
         static string Name(HexColorConfig colours, int id)
         {

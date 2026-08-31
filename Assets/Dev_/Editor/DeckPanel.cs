@@ -38,6 +38,9 @@ namespace HexaGlide.EditorTools
             DrawSelectedEditor(deck, colours);
 
             EditorGUILayout.Space(8);
+            DrawSupply(deck, colours);
+
+            EditorGUILayout.Space(8);
             DrawValidation(deck);
 
             EditorGUILayout.Space(8);
@@ -147,7 +150,7 @@ namespace HexaGlide.EditorTools
             EditorGUILayout.LabelField(
                 deck.afterAuthored == SupplyMode.LoopAuthored
                     ? "↺  loops back to #0"
-                    : "✦  from here on, generated from the board",
+                    : "✦  deck ends here; anything still needed is worked out from the board",
                 EditorStyles.miniLabel);
 
             if (move != 0)
@@ -266,6 +269,104 @@ namespace HexaGlide.EditorTools
         }
 
         // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Whether the deck adds up to the board, and the two ways to fix it.
+        ///
+        /// Top Up is the everyday one: it only ever adds, so a deck edited by hand keeps
+        /// every card. Rebuild is for when the board shrank and the deck now oversupplies -
+        /// it throws the generated tail away first, which is why it is the one that warns.
+        /// </summary>
+        void DrawSupply(BoardDeck deck, HexColorConfig colours)
+        {
+            deck.SupplyBalance(out Dictionary<int, int> shortfall,
+                               out Dictionary<int, int> surplus,
+                               out int needed, out int held);
+
+            int missing = 0;
+            foreach (KeyValuePair<int, int> kv in shortfall) missing += kv.Value;
+
+            int spare = 0;
+            foreach (KeyValuePair<int, int> kv in surplus) spare += kv.Value;
+
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                EditorGUILayout.LabelField("Supply", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(
+                    $"board needs {needed} hexes, deck holds {held}");
+
+                if (missing == 0 && spare == 0)
+                    EditorGUILayout.HelpBox("Deck exactly clears the board.", MessageType.Info);
+
+                if (missing > 0)
+                    EditorGUILayout.HelpBox(
+                        $"Short by {missing} hexes: {Describe(shortfall, deck)}. The level " +
+                        "cannot be finished as it stands.", MessageType.Warning);
+
+                if (spare > 0)
+                    EditorGUILayout.HelpBox(
+                        $"{spare} hexes spare: {Describe(surplus, deck)}. Those riders can " +
+                        "only ride a lap and park.", MessageType.Warning);
+
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    using (new EditorGUI.DisabledScope(missing == 0))
+                        if (GUILayout.Button(missing > 0 ? $"Top Up  (+{missing} hexes)" : "Top Up",
+                                             GUILayout.Height(24)))
+                        {
+                            Undo.RecordObject(deck, "Top Up Deck");
+                            int added = deck.TopUpDeck();
+                            Debug.Log($"[Deck] Topped up: {added} cards added, " +
+                                      $"{deck.TotalHexes()} hexes in {deck.Count} entries.", deck);
+                            MarkDirty(deck);
+                        }
+
+                    if (GUILayout.Button("Rebuild", GUILayout.Width(80), GUILayout.Height(24)))
+                    {
+                        if (deck.GeneratedCount == 0 || EditorUtility.DisplayDialog(
+                                "Rebuild deck",
+                                $"This discards the {deck.GeneratedCount} generated cards after " +
+                                $"#{deck.authoredCount - 1} and works them out again from the " +
+                                "board.\n\nCards you added by hand after the last build are in " +
+                                "that tail and will go too. Top Up adds without removing.",
+                                "Rebuild", "Cancel"))
+                        {
+                            Undo.RecordObject(deck, "Rebuild Deck");
+                            int added = deck.BuildCompleteDeck();
+                            Debug.Log($"[Deck] Rebuilt: {added} cards generated, " +
+                                      $"{deck.TotalHexes()} hexes in {deck.Count} entries.", deck);
+                            MarkDirty(deck);
+                        }
+                    }
+
+                    using (new EditorGUI.DisabledScope(deck.GeneratedCount == 0))
+                        if (GUILayout.Button("Reset", GUILayout.Width(60), GUILayout.Height(24)))
+                        {
+                            Undo.RecordObject(deck, "Reset Deck To Authored");
+                            deck.ResetToAuthored();
+                            if (_selected >= deck.Count) _selected = deck.Count - 1;
+                            MarkDirty(deck);
+                        }
+                }
+
+                if (deck.authoredCount >= 0)
+                    EditorGUILayout.LabelField(
+                        $"{deck.authoredCount} yours, {deck.GeneratedCount} generated",
+                        EditorStyles.miniLabel);
+            }
+        }
+
+        /// <summary>"12 Blue, 3 Green" - a colour tally in the order the ids run.</summary>
+        static string Describe(Dictionary<int, int> tally, BoardDeck deck)
+        {
+            var keys = new List<int>(tally.Keys);
+            keys.Sort();
+
+            var parts = new List<string>();
+            foreach (int k in keys) parts.Add($"{tally[k]} {ColourName(deck, k)}");
+
+            return string.Join(", ", parts);
+        }
 
         static void DrawValidation(BoardDeck deck)
         {

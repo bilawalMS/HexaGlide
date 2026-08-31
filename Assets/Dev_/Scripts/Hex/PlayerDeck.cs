@@ -37,8 +37,20 @@ namespace HexaGlide
         [Tooltip("Gap between columns, as a multiple of hex width. 1 = touching.")]
         [Min(0.1f)] public float columnSpacing = 1.15f;
 
-        [Tooltip("Gap between rows, as a multiple of hex width.")]
+        [Tooltip("Gap between rows, as a multiple of hex width. Ignored when Fixed Hand " +
+                 "Depth is on.")]
         [Min(0.1f)] public float rowSpacing = 1.15f;
+
+        [Tooltip("Hold the hand's total depth steady as rows are added, instead of letting " +
+                 "it grow a row at a time. The spacing is derived from the depth below, so " +
+                 "a 33-card deck occupies the same strip a 9-card hand did. Worth turning " +
+                 "on with the deck's Show Whole Deck, where the row count follows the deck " +
+                 "and a hand laid out to fit today runs off camera the moment the deck " +
+                 "changes size.")]
+        public bool fixedHandDepth = false;
+
+        [Tooltip("That total depth, front row to back, in hex widths.")]
+        [Min(0.5f)] public float handDepth = 6f;
 
         [Tooltip("Rows behind the front one are drawn smaller, so the front row reads as " +
                  "the playable one at a glance.")]
@@ -101,7 +113,7 @@ namespace HexaGlide
         public HexGrid Grid => grid != null ? grid : grid = (Deck != null ? Deck.Grid : null);
 
         public int Columns => Deck != null ? Mathf.Max(1, Deck.handColumns) : 3;
-        public int Rows => Deck != null ? Mathf.Max(1, Deck.handRows) : 3;
+        public int Rows => Deck != null ? Mathf.Max(1, Deck.HandRows) : 3;
         public int SlotCount => Columns * Rows;
         public int DrawPosition => _drawPosition;
 
@@ -326,9 +338,25 @@ namespace HexaGlide
             float width = HexWidth();
 
             float x = (column - (Columns - 1) * 0.5f) * columnSpacing * width;
-            float z = -(row - (Rows - 1) * 0.5f) * rowSpacing * width;
+            float z = -(row - (Rows - 1) * 0.5f) * RowGap * width;
 
             return origin + new Vector3(x, 0f, z);
+        }
+
+        /// <summary>
+        /// The gap actually used between rows: the authored <see cref="rowSpacing"/>, or one
+        /// derived from <see cref="handDepth"/> so the hand keeps its footprint however many
+        /// rows the deck asks for.
+        /// </summary>
+        public float RowGap
+        {
+            get
+            {
+                if (!fixedHandDepth) return rowSpacing;
+
+                int gaps = Rows - 1;
+                return gaps <= 0 ? rowSpacing : Mathf.Max(0.05f, handDepth / gaps);
+            }
         }
 
         /// <summary>

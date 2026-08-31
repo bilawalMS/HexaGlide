@@ -54,7 +54,6 @@ namespace HexaGlide
         BeltPath _path;
         float _distance;
         float _travelled;
-        float _speed;
         int _lastNode = -1;
         float _nextShotAt;
         HexCoord _lastFedCell;
@@ -62,6 +61,21 @@ namespace HexaGlide
 
         public bool HasFinished => State == Outcome.Delivered || State == Outcome.Leftover
                                                              || State == Outcome.NoMatch;
+
+        /// <summary>
+        /// Belt speed in world units per second. Read fresh every frame from the animation
+        /// config rather than cached at launch, so tuning the belt dials moves the riders
+        /// that are already orbiting instead of only the next one to board.
+        /// </summary>
+        float BeltSpeed
+        {
+            get
+            {
+                if (_game == null || _path == null || !_path.IsValid) return 0f;
+                float lap = _game.Anim.BeltLapScaled();
+                return lap > 0.01f ? _path.Length / lap : 0f;
+            }
+        }
 
         /// <summary>The belt cell the rider is currently alongside.</summary>
         public int CurrentNode => _lastNode;
@@ -77,14 +91,13 @@ namespace HexaGlide
         /// the belt.
         /// </summary>
         public void Launch(HexaGlideGame game, HexStack cargo, BeltPath path,
-                           float startDistance, float lapSeconds, Vector3 from)
+                           float startDistance, Vector3 from)
         {
             _game = game;
             Cargo = cargo;
             _path = path;
             _distance = startDistance;
             _travelled = 0f;
-            _speed = path != null && lapSeconds > 0.01f ? path.Length / lapSeconds : 0f;
             _lastNode = -1;
             _nextShotAt = 0f;
             _hasFed = false;
@@ -123,11 +136,14 @@ namespace HexaGlide
         void Update()
         {
             if (State != Outcome.Riding) return;
-            if (_path == null || !_path.IsValid || _speed <= 0f) return;
+            if (_path == null || !_path.IsValid) return;
+
+            float speed = BeltSpeed;
+            if (speed <= 0f) return;
 
             // Movement is unconditional. Firing happens alongside it rather than
             // interrupting it, so the belt never visibly stalls.
-            float step = _speed * Time.deltaTime;
+            float step = speed * Time.deltaTime;
             _distance += step;
             _travelled += step;
             transform.position = BeltPoint();

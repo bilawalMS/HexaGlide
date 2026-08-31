@@ -34,6 +34,15 @@ namespace HexaGlide
                  "HexaSort's rainbow clip; see StackPour.")]
         public PourProfile boardingPour = new PourProfile();
 
+        [Header("Belt")]
+        [Tooltip("Seconds for a rider to travel one full lap of the belt. The reference " +
+                 "laps in ~4.5s. This is the authored pace; the dial below scales it.")]
+        [Min(0.5f)] public float beltLapSeconds = 4.5f;
+
+        [Tooltip("Extra speed multiplier for the belt orbit only, on top of the master. " +
+                 "Above 1 the riders circle faster without their hops or merges changing.")]
+        [Range(0.1f, 6f)] public float beltSpeed = 1f;
+
         [Header("Throwing")]
         [Tooltip("Seconds a thrown hex takes to cross one cell, before the speed multipliers.")]
         [Min(0.01f)] public float hexHopSeconds = 0.14f;
@@ -113,5 +122,12 @@ namespace HexaGlide
         /// the stagger, flash and collapse in proportion instead of only shortening one.
         /// </summary>
         public float MergeScaled(float seconds) => Scaled(seconds) / Mathf.Max(0.01f, mergeSpeed);
+
+        /// <summary>
+        /// Seconds for one lap of the belt, under both the master speed and the belt-only
+        /// one. Riders read this every frame rather than at launch, so moving either dial
+        /// moves the stacks that are already orbiting.
+        /// </summary>
+        public float BeltLapScaled() => Scaled(beltLapSeconds) / Mathf.Max(0.01f, beltSpeed);
     }
 }

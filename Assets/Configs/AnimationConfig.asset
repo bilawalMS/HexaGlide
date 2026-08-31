@@ -20,9 +20,11 @@ MonoBehaviour:
     arc: 8
     spread: 0.2
     tilt: 0.8
+  beltLapSeconds: 4.5
+  beltSpeed: 0.75
   hexHopSeconds: 0.17
   hexCellDwellSeconds: 0.06
-  hexSpeed: 0.85
+  hexSpeed: 0.7
   hexHopArc: 0
   hexSpinDegrees: 180
   betweenHexSeconds: 0.1
@@ -30,10 +32,10 @@ MonoBehaviour:
   leavingSeconds: 0.35
   trayLandSeconds: 0.18
   trayLandScale: 0.65
-  mergeSpeed: 1.5
+  mergeSpeed: 1
   mergeStagger: 0.05
   mergeFlashSeconds: 0.05
   mergeShrinkSeconds: 0.15
-  mergePunchScale: 1.2
+  mergePunchScale: 1.1
   mergeMaterial: {fileID: 2100000, guid: 3167c962376011240bbdc217310d9f8e, type: 2}
   hexPrefab: {fileID: 4056077131998881026, guid: 2dd5941426caa8746b7f09e58e9d8ca8, type: 3}

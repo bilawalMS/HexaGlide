@@ -26,13 +26,13 @@ namespace HexaGlide
         [Tooltip("Plays the sound effects. Optional - without one the game is silent.")]
         public GameSound sound;
 
+        [Tooltip("Keeps the score. Optional - without one no score is kept.")]
+        public GameScore score;
+
         [Header("Rules")]
         public GameRules rules = new GameRules();
 
         [Header("Riding")]
-        [Tooltip("Seconds for a rider to travel one full lap. The reference laps in ~4.5s.")]
-        [Min(0.5f)] public float lapSeconds = 4.5f;
-
         [Tooltip("Belt cell riders join at. The reference enters at the bottom of the ring.")]
         [Min(0)] public int entryNode = 0;
 
@@ -127,6 +127,9 @@ namespace HexaGlide
             if (sound == null) sound = GetComponent<GameSound>();
             if (sound == null) sound = GetComponentInChildren<GameSound>();
 
+            if (score == null) score = GetComponent<GameScore>();
+            if (score == null) score = GetComponentInChildren<GameScore>();
+
             // The deck animates at the game's pace, not its own, so the config goes across
             // rather than the deck keeping a separate copy of the timings.
             if (playerDeck != null) playerDeck.anim = Anim;
@@ -153,6 +156,8 @@ namespace HexaGlide
             ClearRiders();
             waitingTray?.Clear();
             playerDeck?.Deal();
+
+            score?.ResetScore();
 
             _status = Status.Playing;
             Changed?.Invoke();
@@ -224,7 +229,7 @@ namespace HexaGlide
 
             BuildRiderVisual(go.transform, cargo);
 
-            rider.Launch(this, cargo, _path, _path.DistanceOfNode(entryNode), lapSeconds, from);
+            rider.Launch(this, cargo, _path, _path.DistanceOfNode(entryNode), from);
             _riders.Add(rider);
         }
 
@@ -423,7 +428,7 @@ namespace HexaGlide
                 StartCoroutine(MergeOne(disc, Anim.MergeScaled(Anim.mergeStagger) * (i + 1), i));
             }
 
-            if (!cleared || sound == null) yield break;
+            if (!cleared) yield break;
 
             // Wait out the last disc before sounding the clear, so it reads as the payoff
             // to the run of pops rather than another one inside it. The last disc starts
@@ -433,7 +438,9 @@ namespace HexaGlide
                        + Anim.MergeScaled(Anim.mergeShrinkSeconds);
 
             yield return HexTween.Pause(last);
-            sound.PlayStackCleared();
+
+            if (sound != null) sound.PlayStackCleared();
+            if (score != null) score.AddStackCleared();
         }
 
         /// <summary>
@@ -472,6 +479,7 @@ namespace HexaGlide
             // lands with its own tile, and a run of them is what makes the merge sound
             // continuous.
             if (sound != null) sound.PlayMerge(step);
+            if (score != null) score.AddMerge(step);
 
             yield return HexTween.ScaleTo(disc.transform, disc.transform.localScale, Vector3.zero,
                                           Anim.MergeScaled(Anim.mergeShrinkSeconds), HexTween.EaseInExpo);
