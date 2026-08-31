@@ -213,12 +213,11 @@ namespace HexaGlide
             if (root == null) { Rebuild(); root = transform.Find(StackRootName); }
             if (root == null) return null;
 
+            // Hidden as well as destroyed, and hidden first. A deferred Destroy leaves the
+            // pre-pop stack drawing for the rest of the frame, on top of the rebuilt stack
+            // and the merge stand-ins about to be spawned in the same place.
             Transform existing = FindStackRoot(root, coord);
-            if (existing != null)
-            {
-                if (Application.isPlaying) Destroy(existing.gameObject);
-                else DestroyImmediate(existing.gameObject);
-            }
+            if (existing != null) StackView.Discard(existing.gameObject);
 
             HexGrid grid = Grid;
             if (grid == null || grid.hexPrefab == null) return null;

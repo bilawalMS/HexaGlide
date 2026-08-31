@@ -84,6 +84,22 @@ namespace HexaGlide
         BeltPath _path;
         readonly List<Rider> _riders = new List<Rider>();
 
+        /// <summary>
+        /// Cells whose pop has been applied to the data but not yet animated, because the
+        /// hex that caused it is still in the air.
+        ///
+        /// A rider fires one hex per belt cell - a shot every
+        /// <see cref="AnimationConfig.betweenHexSeconds"/> against a flight that takes far
+        /// longer - so several hexes are always airborne at once. Each hex applies its data
+        /// change when it is <b>fired</b> and refreshes the stack's visual when it
+        /// <b>lands</b>, and those are different moments for different hexes. Without this,
+        /// an earlier hex landing after the final hex was fired rebuilds the cell from
+        /// already-popped data and wipes the stack off the board, leaving it missing for the
+        /// whole of the last hex's flight and reappearing only when the merge spawns its
+        /// stand-ins. That is exactly the "stack disappears then comes back as 10" bug.
+        /// </summary>
+        readonly HashSet<HexCoord> _pendingMerge = new HashSet<HexCoord>();
+
         public const string RiderRootName = "Riders";
 
         /// <summary>
@@ -154,6 +170,7 @@ namespace HexaGlide
             RebuildPath();
 
             ClearRiders();
+            _pendingMerge.Clear();
             waitingTray?.Clear();
             playerDeck?.Deal();
 
@@ -317,6 +334,11 @@ namespace HexaGlide
                     merging = full.GetRange(mergeFrom, full.Count - mergeFrom);
             }
 
+            // The pop is in the data from here on, but must not reach the screen until the
+            // hex that caused it arrives. Anything else landing on this cell meanwhile
+            // leaves the discs alone.
+            if (merging != null && merging.Count > 0) _pendingMerge.Add(targetCoord);
+
             List<HexCoord> line = BoardRules.LineTo(beltCell, direction, targetCoord);
             StartCoroutine(FlyHex(top.colourId, muzzle, Waypoints(line, before.Count),
                                   targetCoord, merging, mergeFrom, emptied));
@@ -371,11 +393,23 @@ namespace HexaGlide
                                               Scaled(Anim.hexCellDwellSeconds) / speed,
                                               step => { if (sound != null) sound.PlayHexShot(step); });
 
-            Destroy(hex);
+            // Hidden immediately rather than merely destroyed: the thrown hex sits exactly
+            // where the merge stand-ins are about to be spawned, and a deferred Destroy
+            // would leave it drawing over the top of them for a frame.
+            StackView.Discard(hex);
 
-            Transform hit = stacks != null ? stacks.RefreshStack(target) : null;
+            // This hex is the one that popped the run, so the cell's visual may catch up now
+            // - and must, before the stand-ins go in over the top of it.
+            bool causesMerge = merging != null && merging.Count > 0;
+            if (causesMerge) _pendingMerge.Remove(target);
 
-            if (merging != null && merging.Count > 0)
+            // Still pending means the hex that emptied this cell has not landed yet. Leave
+            // the discs standing; the merge will take them away when it arrives.
+            Transform hit = stacks != null && !_pendingMerge.Contains(target)
+                ? stacks.RefreshStack(target)
+                : null;
+
+            if (causesMerge)
             {
                 // Not awaited: the merge plays out on its own while riders keep moving and
                 // the win check runs. A pop should never stall the belt.

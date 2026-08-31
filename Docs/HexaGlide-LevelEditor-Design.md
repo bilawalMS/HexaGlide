@@ -29,6 +29,12 @@ Belt corner tuning landed at `pathSmoothing 8`, `headingLookahead 2`,
 `turnSharpness 8`, `lapSeconds 6.5` — the `smooth 8 / look 2.0` row of
 `Assets/Dev_/turn-report.txt`.
 
+> The `lapSeconds 6.5` above is `BeltArrows`, the chevrons, which still keep their own
+> field. The **riders'** lap moved to `AnimationConfig.beltLapSeconds` (+ `beltSpeed`) on
+> 2026-08-31, so it sits under the master animation speed with everything else and can be
+> tuned while playing. Riders read it every frame rather than at launch. The chevrons are
+> deliberately slower than the riders, so the two numbers are not meant to match.
+
 Nothing above the board exists yet: no level data, stacks, riders, tray, hand or deck.
 
 ---

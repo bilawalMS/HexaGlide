@@ -95,8 +95,19 @@ namespace HexaGlide
         /// never computes a card. A level can also be checked for adding up before it is
         /// played, which is what the Supply box in the deck inspector shows.
         /// </summary>
+        /// <param name="rng">
+        /// When given, card <b>sizes</b> are varied instead of every card coming out at the
+        /// cap, so a built deck does not read as a column of identical numbers. Pass null
+        /// for the plain "as large as possible" split.
+        /// </param>
+        /// <param name="shuffle">
+        /// Shuffle the finished plan, losing the depth ordering. Looks better and is riskier
+        /// - see the remarks on <see cref="BoardDeck.shuffleBuiltCards"/>. Needs
+        /// <paramref name="rng"/>.
+        /// </param>
         public static List<HexStack> PlanAll(BoardStacks stacks, int popAt, PopMode popping,
-                                            IReadOnlyList<HexStack> outstanding, int maxCardHeight)
+                                            IReadOnlyList<HexStack> outstanding, int maxCardHeight,
+                                            System.Random rng = null, bool shuffle = false)
         {
             var plan = new List<HexStack>();
 
@@ -140,14 +151,33 @@ namespace HexaGlide
 
                     while (left > 0)
                     {
-                        int height = Mathf.Min(left, cap);
+                        // Varied where a generator is given. The floor keeps cards worth
+                        // sending - a deck of 1s and 2s is a lot of riders for the same
+                        // hexes - and the total is unchanged either way, so the deck still
+                        // clears the board exactly.
+                        int height = rng == null
+                            ? Mathf.Min(left, cap)
+                            : Mathf.Min(left, rng.Next(Mathf.Max(1, (cap + 1) / 2), cap + 1));
+
                         plan.Add(new HexStack(colour, height));
                         left -= height;
                     }
                 }
             }
 
+            if (shuffle && rng != null) Shuffle(plan, rng);
+
             return plan;
+        }
+
+        /// <summary>Fisher-Yates, so the order is uniform and the seed reproduces it.</summary>
+        static void Shuffle(List<HexStack> cards, System.Random rng)
+        {
+            for (int i = cards.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(i + 1);
+                (cards[i], cards[j]) = (cards[j], cards[i]);
+            }
         }
     }
 }

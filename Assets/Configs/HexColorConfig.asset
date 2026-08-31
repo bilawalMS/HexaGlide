@@ -43,6 +43,12 @@ MonoBehaviour:
   - name: PInk
     material: {fileID: 2100000, guid: 63fbe4b9761d9c74888a8141418357fc, type: 2}
     tint: {r: 0.92941177, g: 0.39607844, b: 0.6745098, a: 1}
+  - name: DarkGreen
+    material: {fileID: 2100000, guid: 377e98b03fbb4784292bfed8064d1e31, type: 2}
+    tint: {r: 0, g: 0.2830189, b: 0.02442423, a: 1}
+  - name: LightGreen
+    material: {fileID: 2100000, guid: 08030e92e8fef274e981412de3e1a923, type: 2}
+    tint: {r: 0.7704402, g: 1, b: 0.779728, a: 1}
   cellMaterial: {fileID: 2100000, guid: d5453070d7a9c4ec0bba70322c7a9309, type: 2}
   mergeMaterial: {fileID: 2100000, guid: 3167c962376011240bbdc217310d9f8e, type: 2}
   arrowPrefab: {fileID: 2980726832525099386, guid: 44021d4b04c0a0840b1bb398d3c3c3f1, type: 3}

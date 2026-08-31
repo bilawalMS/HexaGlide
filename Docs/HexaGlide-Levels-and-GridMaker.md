@@ -14,10 +14,10 @@ A level is pure data. No hand-placed objects in a scene.
 | **Shape** | yes | Which hex cells exist. Any shape. A list of coordinates. |
 | **Start** | yes | Per cell: an ordered list of coloured runs, bottom first, or empty |
 | **Colours** | yes | Which of the 8 colours this level uses |
-| **Deck** | yes | Ordered stacks. The first 9 are the opening deal; after them supply is generated from the board. |
+| **Deck** | yes | Ordered stacks, and the **whole** supply. The first `HandSize` are the opening deal; the rest is filled by *Top Up* so the deck exactly clears the board. |
 | **Entry & direction** | yes | Where riders join the belt, and which way it runs |
 | **Belt** | **derived** | Generated from the shape. Never drawn by hand. |
-| **Speeds** | yes | Belt speed, throw cadence |
+| **Speeds** | yes | Belt lap and throw cadence — on the `AnimationConfig` asset, not the scene |
 
 ### The reference board, measured
 
@@ -166,10 +166,17 @@ belt:    entry=S dir=CCW speed=4.5
 so a level it can win is comfortably winnable. It also sets `Application.runInBackground`
 while running, since the Editor otherwise pauses Play mode whenever it loses focus.
 
-The game is deterministic **given a seed** — authored opening deal, seeded generation,
-fixed entry, fixed direction, first-match targeting. A level's outcome then depends only
-on the player's sequence of choices, and there are just 3 choices per turn. Setting
-`BoardDeck.randomSeed` to 0 gives a different run each time and gives that up.
+**Play** is deterministic outright: the deck is a fixed list by the time the level runs,
+entry and direction are fixed, and targeting takes the first match. A level's outcome
+depends only on the player's sequence of choices, and there are just 3 choices per turn.
+Nothing is rolled while playing.
+
+**Authoring** has one die: `BoardDeck.deckShuffleSeed` decides the order and sizes of the
+*built* cards, so a deck does not read as blocks of one colour at one size. A fixed seed
+means rebuilding the same board gives the same deck, which is what keeps a level
+reproducible; 0 reshuffles on every rebuild and gives that up. (The old
+`BoardDeck.randomSeed` and the runtime generator it drove were removed on 2026-08-31 — this
+seed replaces neither, it only orders a deck that is already exact.)
 
 That means a search can *prove* a level is winnable and report the shortest solution.
 Worth building once levels get hand-tuned; not needed on day one.

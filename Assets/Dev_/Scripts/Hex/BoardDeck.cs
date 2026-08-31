@@ -69,6 +69,23 @@ namespace HexaGlide
                  "are never touched either way.")]
         public SupplyMode afterAuthored = SupplyMode.DeckOnly;
 
+        [Tooltip("Mix the built cards up instead of dealing them in the order they become " +
+                 "playable, and vary their sizes, so the deck does not read as blocks of " +
+                 "one colour at one size.\n\nThe risk is real: the unshuffled order puts " +
+                 "the colours on TOP of the board first, because a colour buried under " +
+                 "another run cannot be delivered at all. A buried colour dealt early can " +
+                 "only ride a lap and park, and the tray frees a parked rider only once " +
+                 "its colour is gone from the board entirely - so on a deeply layered " +
+                 "board, shuffling can jam the tray. Turn it off if a level stops being " +
+                 "winnable.")]
+        public bool shuffleBuiltCards = true;
+
+        [Tooltip("Seed for that shuffle. A fixed seed means rebuilding the same board gives " +
+                 "the same deck, which is what keeps a level reproducible; 0 reshuffles on " +
+                 "every rebuild. This affects the deck only while authoring - play itself " +
+                 "reads the finished list and rolls nothing.")]
+        public int deckShuffleSeed = 20260831;
+
         [Tooltip("Largest generated card. The board's rooms do not " +
                  "have to be filled one card each - a tall card feeds room after room as " +
                  "it laps, so 10 green means one rider clearing ten stacks instead of ten " +
@@ -285,7 +302,8 @@ namespace HexaGlide
             var have = new List<HexStack>();
             foreach (HexStack e in entries) if (e != null) have.Add(e);
 
-            List<HexStack> plan = BoardSupply.PlanAll(Stacks, PopAt, Popping, have, maxCardHeight);
+            List<HexStack> plan = BoardSupply.PlanAll(Stacks, PopAt, Popping, have, maxCardHeight,
+                                                      ShuffleRng(), shuffleBuiltCards);
             if (plan.Count == 0) return 0;
 
             authoredCount = entries.Count;
@@ -323,7 +341,8 @@ namespace HexaGlide
             var authored = new List<HexStack>();
             foreach (HexStack e in entries) if (e != null) authored.Add(e);
 
-            List<HexStack> plan = BoardSupply.PlanAll(Stacks, PopAt, Popping, authored, maxCardHeight);
+            List<HexStack> plan = BoardSupply.PlanAll(Stacks, PopAt, Popping, authored, maxCardHeight,
+                                                      ShuffleRng(), shuffleBuiltCards);
             entries.AddRange(plan);
 
 #if UNITY_EDITOR
@@ -344,6 +363,20 @@ namespace HexaGlide
 #if UNITY_EDITOR
             UnityEditor.EditorUtility.SetDirty(this);
 #endif
+        }
+
+        /// <summary>
+        /// The generator for card sizes and order, or null when neither is wanted.
+        ///
+        /// Fresh per build and seeded, so building the same board twice gives the same deck.
+        /// A seed of 0 means a different deck every time, which gives that up.
+        /// </summary>
+        System.Random ShuffleRng()
+        {
+            if (!shuffleBuiltCards) return null;
+            return deckShuffleSeed == 0
+                ? new System.Random()
+                : new System.Random(deckShuffleSeed);
         }
 
         /// <summary>How many entries are the generated tail rather than authored.</summary>
@@ -483,7 +516,8 @@ namespace HexaGlide
             foreach (KeyValuePair<int, int> kv in need)
                 sb.Append("\n  ").Append(Name(cols, kv.Key)).Append(" x").Append(kv.Value);
 
-            List<HexStack> plan = BoardSupply.PlanAll(Stacks, PopAt, Popping, authored, maxCardHeight);
+            List<HexStack> plan = BoardSupply.PlanAll(Stacks, PopAt, Popping, authored, maxCardHeight,
+                                                      ShuffleRng(), shuffleBuiltCards);
 
             int planned = 0;
             foreach (HexStack c in plan) planned += c.Height;

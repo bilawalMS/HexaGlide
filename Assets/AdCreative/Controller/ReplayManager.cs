@@ -18,6 +18,12 @@ using UnityEditor;
 /// PLAYBACK — Set Mode = Playback, drag the saved .json TextAsset into PlaybackSource,
 ///            enter Play mode. The cursor and all clicks are driven from the recording;
 ///            the game simulation runs live from that input.
+///
+/// The cursor and the game are fed two different ways, and both are needed. MouseCreative
+/// reads the static accessors below for the hand sprite. The game itself reads
+/// HexaGlide.TapInput, which knows nothing about this class - so playback installs a tap
+/// source on it (see InstallTapSource). Without that the hand moves over a game that never
+/// receives a click, which looks like the recorder working and the replay doing nothing.
 /// </summary>
 [DefaultExecutionOrder(-500)]
 public class ReplayManager : MonoBehaviour
@@ -27,7 +33,7 @@ public class ReplayManager : MonoBehaviour
     // ── Singleton ─────────────────────────────────────────────────────────────
     public static ReplayManager Instance { get; private set; }
 
-    // ── Static input override (read by Grid + MouseCreative) ──────────────────
+    // ── Static input override (read by MouseCreative and SpriteClickColor) ────
     public static bool HasOverrideInput     { get; private set; }
     public static Vector3 OverrideMousePosition { get; private set; }
     public static bool OverrideMouseDown    { get; private set; }
@@ -95,6 +101,7 @@ public class ReplayManager : MonoBehaviour
         {
             LoadPlayback();
             HasOverrideInput = true;
+            InstallTapSource();
         }
     }
 
@@ -180,6 +187,7 @@ public class ReplayManager : MonoBehaviour
         OverrideMouseDown    = false;
         OverrideMousePressed = false;
         Time.captureFramerate = 0;
+        ClearTapSource();
 
         _data        = new ReplayData { targetFrameRate = TargetFrameRate };
         _frameIndex  = 0;
@@ -226,6 +234,7 @@ public class ReplayManager : MonoBehaviour
         _frameIndex   = 0;
         Mode          = ReplayMode.Playback;
         HasOverrideInput = true;
+        InstallTapSource();
 
         if (NonRealtimeCapture)
             Time.captureFramerate = TargetFrameRate;
@@ -240,8 +249,30 @@ public class ReplayManager : MonoBehaviour
         OverrideMouseDown    = false;
         OverrideMousePressed = false;
         Time.captureFramerate = 0;
+        ClearTapSource();
         Debug.Log("[ReplayManager] Playback stopped.");
     }
+
+    /// <summary>
+    /// Point the game's tap input at the recording.
+    ///
+    /// A tap is reported on exactly the frames the recording marked as a press. This class
+    /// runs at execution order -500, so the frame's override values are already in place by
+    /// the time TapInput asks for them.
+    /// </summary>
+    static void InstallTapSource()
+    {
+        HexaGlide.TapInput.TapSource = () =>
+            HasOverrideInput && OverrideMouseDown
+                ? (Vector2?)new Vector2(OverrideMousePosition.x, OverrideMousePosition.y)
+                : null;
+    }
+
+    /// <summary>
+    /// Hand the game back to the device. Must happen on every exit from playback, or the
+    /// installed source keeps reporting "no tap" and live input appears dead.
+    /// </summary>
+    static void ClearTapSource() => HexaGlide.TapInput.TapSource = null;
 
     private void OnDestroy()
     {
@@ -250,6 +281,7 @@ public class ReplayManager : MonoBehaviour
         OverrideMouseDown    = false;
         OverrideMousePressed = false;
         Time.captureFramerate = 0;
+        ClearTapSource();
     }
 
     // ── Record ─────────────────────────────────────────────────────────────────

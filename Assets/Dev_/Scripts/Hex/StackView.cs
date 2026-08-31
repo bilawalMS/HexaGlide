@@ -156,6 +156,34 @@ namespace HexaGlide
         /// Destroy the children of a root, edit-mode safe. Rebuilding whole roots rather
         /// than diffing them keeps authored state the single source of truth.
         /// </summary>
+        /// <summary>
+        /// Retire a generated visual so it stops rendering <b>this</b> frame.
+        ///
+        /// <c>Object.Destroy</c> does not remove anything until the end of the frame. A
+        /// visual replaced and destroyed in the same call therefore draws twice over for
+        /// one frame: once as the thing that is going, once as its replacement. On a stack
+        /// that is mid-merge that is three sets of discs in one place - the pre-pop stack,
+        /// the rebuilt one, and the merge stand-ins - which reads as the stack blinking out
+        /// and returning with a different number on it.
+        ///
+        /// Deactivating first is what makes the swap invisible. The rename matters too:
+        /// stack roots are looked up by name prefix, and a doomed root still answers to its
+        /// name until the end of the frame.
+        /// </summary>
+        public static void Discard(GameObject go)
+        {
+            if (go == null) return;
+
+            if (!Application.isPlaying) { Object.DestroyImmediate(go); return; }
+
+            go.SetActive(false);
+            go.name = DiscardedName;
+            Object.Destroy(go);
+        }
+
+        /// <summary>Name a discarded visual takes, so a name lookup cannot match it.</summary>
+        public const string DiscardedName = "(discarded)";
+
         public static void ClearChildren(Transform root)
         {
             if (root == null) return;
@@ -163,11 +191,7 @@ namespace HexaGlide
             var doomed = new List<GameObject>();
             foreach (Transform child in root) doomed.Add(child.gameObject);
 
-            foreach (var d in doomed)
-            {
-                if (Application.isPlaying) Object.Destroy(d);
-                else Object.DestroyImmediate(d);
-            }
+            foreach (var d in doomed) Discard(d);
         }
 
         /// <summary>
@@ -210,11 +234,7 @@ namespace HexaGlide
                 if (child.GetComponent<GeneratedContent>() != null)
                     doomed.Add(child.gameObject);
 
-            foreach (var d in doomed)
-            {
-                if (Application.isPlaying) Object.Destroy(d);
-                else Object.DestroyImmediate(d);
-            }
+            foreach (var d in doomed) Discard(d);
 
             var made = new GameObject(name).transform;
             made.gameObject.AddComponent<GeneratedContent>();

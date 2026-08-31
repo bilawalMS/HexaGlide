@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using HexKit;
 #if ENABLE_INPUT_SYSTEM
@@ -57,9 +58,31 @@ namespace HexaGlide
         /// <c>UnityEngine.Input</c> class throws on every read rather than degrading. Both
         /// paths are kept so the component survives the project switching back.
         /// </summary>
+        /// <summary>
+        /// Optional tap source, for driving the game from something other than a device -
+        /// a recorded replay, or a test.
+        ///
+        /// While this is set the device is ignored <b>completely</b>, so a captured run
+        /// cannot be nudged by someone touching the real mouse mid-capture. Return the
+        /// screen point of a press on the frame it happens, and null on every other frame.
+        ///
+        /// The hook lives here rather than this class reaching out to the recorder, so the
+        /// game has no idea the ad rig exists and still builds without it.
+        /// </summary>
+        public static Func<Vector2?> TapSource;
+
         static bool TryGetTap(out Vector2 screenPoint)
         {
             screenPoint = default;
+
+            if (TapSource != null)
+            {
+                Vector2? tap = TapSource();
+                if (tap == null) return false;
+
+                screenPoint = tap.Value;
+                return true;
+            }
 
 #if ENABLE_INPUT_SYSTEM
             Touchscreen touch = Touchscreen.current;
