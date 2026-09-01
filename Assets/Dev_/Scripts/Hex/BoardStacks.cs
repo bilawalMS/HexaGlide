@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using HexKit;
@@ -207,7 +207,29 @@ namespace HexaGlide
         /// turns a pleasant animation into a stutter. Returns the stack's transform, so a
         /// caller can animate the thing that was just hit.
         /// </summary>
-        public Transform RefreshStack(HexCoord coord)
+        public Transform RefreshStack(HexCoord coord, int hideFromTop = 0)
+        {
+            TryGet(coord, out StackData stack);
+            return DrawStack(coord, stack?.stack, hideFromTop);
+        }
+
+        /// <summary>
+        /// Rebuild one cell's visual from a stack that is <b>not</b> the authored data.
+        ///
+        /// The caller owns the discrepancy on purpose: hexes are applied to the data when
+        /// they are fired and only reach the screen when they land, so mid-volley the data
+        /// is ahead of what the player can see. Handing the picture in lets the count climb
+        /// one hex at a time instead of snapping to the total on the first arrival.
+        /// </summary>
+        public Transform RefreshStack(HexCoord coord, HexStack view, int hideFromTop = 0)
+            => DrawStack(coord, view, hideFromTop);
+
+        /// <summary>
+        /// Draw <paramref name="source"/> on a cell, minus <paramref name="hideFromTop"/>
+        /// hexes off the top - the ones still in the air. Drawn from a copy, so trimming
+        /// the picture never touches the data behind it.
+        /// </summary>
+        Transform DrawStack(HexCoord coord, HexStack source, int hideFromTop)
         {
             Transform root = transform.Find(StackRootName);
             if (root == null) { Rebuild(); root = transform.Find(StackRootName); }
@@ -222,14 +244,22 @@ namespace HexaGlide
             HexGrid grid = Grid;
             if (grid == null || grid.hexPrefab == null) return null;
             grid.EnsureBuilt();
-            if (!TryGet(coord, out StackData stack) || stack.IsEmpty) return null;
+            if (source == null || source.IsEmpty) return null;
             if (!grid.CellSet.Contains(coord)) return null;
+
+            HexStack view = source;
+            if (hideFromTop > 0)
+            {
+                view = source.Clone();
+                view.TakeFromTop(hideFromTop);
+                if (view.IsEmpty) return null;
+            }
 
             if (!StackView.TryMeasure(grid.cellPrefab, grid.hexPrefab, baseLift, grid.discGap,
                                       out StackView.Metrics metrics)) return null;
 
-            Transform stackRoot = NewStackRoot(root, stack, grid);
-            StackView.Build(stack.stack, stackRoot, grid.hexPrefab, grid.colours,
+            Transform stackRoot = NewStackRoot(root, coord, view.Height, grid);
+            StackView.Build(view, stackRoot, grid.hexPrefab, grid.colours,
                             metrics, showCounts, maxDiscsPerStack);
 
             return stackRoot;
@@ -252,10 +282,13 @@ namespace HexaGlide
         }
 
         Transform NewStackRoot(Transform root, StackData stack, HexGrid grid)
+            => NewStackRoot(root, stack.coord, stack.Height, grid);
+
+        Transform NewStackRoot(Transform root, HexCoord coord, int height, HexGrid grid)
         {
-            var stackRoot = new GameObject($"{StackRootPrefix(stack.coord)} h{stack.Height}").transform;
+            var stackRoot = new GameObject($"{StackRootPrefix(coord)} h{height}").transform;
             stackRoot.SetParent(root, false);
-            stackRoot.localPosition = grid.Layout.ToWorld(stack.coord);
+            stackRoot.localPosition = grid.Layout.ToWorld(coord);
             return stackRoot;
         }
 

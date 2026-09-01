@@ -100,6 +100,32 @@ namespace HexaGlide
         /// </summary>
         readonly HashSet<HexCoord> _pendingMerge = new HashSet<HexCoord>();
 
+        /// <summary>
+        /// Hexes fired at a cell that have not landed yet.
+        ///
+        /// The same fire-now, land-later split the set above guards against also froze the
+        /// count. A hex is applied to the data when it is fired, so by the time the first
+        /// one of a volley lands the data already holds every hex still in the air - the
+        /// refresh drew the finished total, and the three that landed after it changed
+        /// nothing. The stack jumped 4 -> 7 and then sat there while hexes visibly piled
+        /// onto it.
+        ///
+        /// Counted rather than flagged: several hexes are always airborne at once, so what
+        /// the picture has to hide is a number, not a yes/no.
+        /// </summary>
+        readonly Dictionary<HexCoord, int> _inFlight = new Dictionary<HexCoord, int>();
+
+        /// <summary>
+        /// The cell as it looked before a volley's pop erased the run, held for as long as
+        /// hexes of that volley are still arriving.
+        ///
+        /// Trimming the live data works right up until a later hex pops the run: from then
+        /// on the data no longer contains the discs the earlier hexes are still flying
+        /// towards, and there is nothing left to count up. This is the picture they land
+        /// into. Dropped the moment the volley is over, so it can never go stale.
+        /// </summary>
+        readonly Dictionary<HexCoord, HexStack> _volleyView = new Dictionary<HexCoord, HexStack>();
+
         public const string RiderRootName = "Riders";
 
         /// <summary>
@@ -171,6 +197,8 @@ namespace HexaGlide
 
             ClearRiders();
             _pendingMerge.Clear();
+            _inFlight.Clear();
+            _volleyView.Clear();
             waitingTray?.Clear();
             playerDeck?.Deal();
 
@@ -308,10 +336,25 @@ namespace HexaGlide
             bool topRun = runIndex == target.stack.segments.Count - 1;
             var before = new List<int>(target.stack.Discs());
 
+            // Taken before the data moves, and only for the first hex of a volley: this is
+            // the cell as the player last saw it, which is what the hexes now in the air
+            // have to land onto one at a time.
+            HexStack opening = _inFlight.ContainsKey(targetCoord) ? null : target.stack.Clone();
+
             // Applied before the flight, not after: the rider's stack visibly shrinks as it
             // fires, and two shots in quick succession cannot both claim the same room.
             if (!BoardRules.ApplyOne(rider.Cargo, target, runIndex, stacks, rules,
                                      out bool popped, out bool emptied)) return false;
+
+            // Committed only now the shot is real - a refused ApplyOne would otherwise
+            // leave a snapshot behind with no arrivals coming to clear it.
+            if (opening != null) _volleyView[targetCoord] = opening;
+
+            // The hex is spoken for in the data but not on screen yet. Held back from the
+            // drawn stack until it lands, so the count climbs with the arrivals.
+            _inFlight[targetCoord] = InFlight(targetCoord) + 1;
+            if (_volleyView.TryGetValue(targetCoord, out HexStack volley))
+                GrowVolleyView(volley, runIndex, top.colourId);
 
             RefreshRiderVisual(rider);
 
@@ -345,6 +388,50 @@ namespace HexaGlide
 
             fed = targetCoord;
             return true;
+        }
+
+        /// <summary>
+        /// Add the hex just fired to the picture the volley is landing into, in the run it
+        /// was actually aimed at.
+        ///
+        /// By index, not on top: under <see cref="MatchMode.AnyRun"/> a rider can feed a run
+        /// buried under another, and appending would grow the wrong band. Falls back to
+        /// appending if the indices have drifted - a pop mid-volley removes a run from the
+        /// data without touching this copy - which is the top-run case anyway.
+        /// </summary>
+        static void GrowVolleyView(HexStack view, int runIndex, int colourId)
+        {
+            if (view?.segments == null) return;
+
+            if (runIndex >= 0 && runIndex < view.segments.Count
+                && view.segments[runIndex].colourId == colourId)
+            {
+                StackSegment run = view.segments[runIndex];
+                run.count++;
+                view.segments[runIndex] = run;
+                return;
+            }
+
+            view.Append(new StackSegment(colourId, 1));
+        }
+
+        /// <summary>How many hexes fired at a cell have not landed yet.</summary>
+        int InFlight(HexCoord coord) => _inFlight.TryGetValue(coord, out int n) ? n : 0;
+
+        /// <summary>
+        /// Book one arrival in. Returns how many of that cell's hexes are still in the air,
+        /// which is exactly how many the redrawn stack must leave off the top.
+        /// </summary>
+        int LandOne(HexCoord coord)
+        {
+            int left = Mathf.Max(0, InFlight(coord) - 1);
+
+            if (left > 0) { _inFlight[coord] = left; return left; }
+
+            // Volley over: the data and the picture agree again, so the stand-in goes.
+            _inFlight.Remove(coord);
+            _volleyView.Remove(coord);
+            return 0;
         }
 
         HexCoord BeltCellAt(int node)
@@ -398,16 +485,43 @@ namespace HexaGlide
             // would leave it drawing over the top of them for a frame.
             StackView.Discard(hex);
 
+            // Arrived, so it stops being hidden from the count.
+            int stillFlying = LandOne(target);
+
             // This hex is the one that popped the run, so the cell's visual may catch up now
             // - and must, before the stand-ins go in over the top of it.
             bool causesMerge = merging != null && merging.Count > 0;
             if (causesMerge) _pendingMerge.Remove(target);
 
-            // Still pending means the hex that emptied this cell has not landed yet. Leave
-            // the discs standing; the merge will take them away when it arrives.
-            Transform hit = stacks != null && !_pendingMerge.Contains(target)
-                ? stacks.RefreshStack(target)
-                : null;
+            Transform hit = null;
+            if (stacks != null)
+            {
+                if (causesMerge)
+                {
+                    // The pop is the picture now. Draw the post-pop data straight, and let
+                    // the stand-ins the merge is about to spawn show what left.
+                    //
+                    // The in-flight count goes with it. Hexes land in fire order only when
+                    // the rider fires them from the same belt cell; from further round the
+                    // belt the flights are different lengths and a straggler can arrive
+                    // after the hex that popped. Holding discs back from post-pop data on
+                    // its behalf would hide discs that are already standing there.
+                    _volleyView.Remove(target);
+                    _inFlight.Remove(target);
+                    hit = stacks.RefreshStack(target);
+                }
+                else if (_volleyView.TryGetValue(target, out HexStack view))
+                {
+                    // Everything fired at this cell so far, minus whatever is still in the
+                    // air. Held separately from the data because a later hex may already
+                    // have popped the run these are landing on.
+                    hit = stacks.RefreshStack(target, view, stillFlying);
+                }
+                else if (!_pendingMerge.Contains(target))
+                {
+                    hit = stacks.RefreshStack(target, stillFlying);
+                }
+            }
 
             if (causesMerge)
             {
