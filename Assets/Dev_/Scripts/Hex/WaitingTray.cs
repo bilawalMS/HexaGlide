@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -35,6 +35,11 @@ namespace HexaGlide
 
         [Tooltip("Supplies the disc prefab and colours. Found in the scene if left empty.")]
         public HexGrid grid;
+
+        [Tooltip("Material for the slot columns. Left empty they take the board's cell " +
+                 "material, so the tray matches the grid. Set it here rather than on the " +
+                 "spawned columns - those are generated and are replaced every rebuild.")]
+        public Material slotMaterial;
 
         [Tooltip("Optional 'x/5' readout.")]
         public TMP_Text counterLabel;
@@ -354,6 +359,23 @@ namespace HexaGlide
             art.transform.SetParent(slot, false);
             art.transform.localPosition = Vector3.zero;
             art.transform.localRotation = Quaternion.identity;
+
+            // The board forces its cells to the palette's cell material; without the same
+            // pass here the columns keep whatever material the prefab imported with, and
+            // the tray drifts away from the grid it is meant to read as part of.
+            Material mat = SlotMaterial();
+            if (mat != null)
+                foreach (var rend in art.GetComponentsInChildren<MeshRenderer>(true))
+                    rend.sharedMaterial = mat;
+        }
+
+        /// <summary>The column material: the inspector override, else the board's cell material.</summary>
+        Material SlotMaterial()
+        {
+            if (slotMaterial != null) return slotMaterial;
+
+            HexGrid g = Grid;
+            return g != null && g.colours != null ? g.colours.cellMaterial : null;
         }
 
         void UpdateCounter()

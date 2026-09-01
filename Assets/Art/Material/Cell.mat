@@ -178,7 +178,7 @@ Material:
     - _DstBlend: 0
     - _DstBlendAlpha: 0
     - _DstBlendOutline: 0
-    - _Emission_Intensity: 0.68
+    - _Emission_Intensity: 0.4
     - _EnableConstSizeOutline: 0
     - _EnableOutline: 0
     - _EnableTexturedOutline: 0
@@ -241,7 +241,7 @@ Material:
     - _ShadowEdgeSize: 0.214
     - _ShadowEdgeSizeExtra: 0.05
     - _Shininess: 0.1
-    - _Sides_Darkness: -0.02
+    - _Sides_Darkness: 0.51
     - _SketchSpeed: 6
     - _Smoothness: 0
     - _SmoothnessSource: 0

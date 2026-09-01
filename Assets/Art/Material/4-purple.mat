@@ -11,7 +11,8 @@ Material:
   m_Shader: {fileID: -6465566751694194690, guid: a2ab54dc3b8d6f74eb1a1c6e7296b583, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _SPECULAR_SETUP
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 1
@@ -152,7 +153,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Alpha: 1.34
+    - _Alpha: 1.51
     - _AlphaClip: 0
     - _AlphaToMask: 0
     - _BASE_COLOR_WEIGHT: 1
@@ -174,7 +175,7 @@ Material:
     - _DstBlend: 0
     - _DstBlendAlpha: 0
     - _EMISSION_WEIGHT: 0.68
-    - _Emission_Intensity: 0.58
+    - _Emission_Intensity: 0.66
     - _EnvironmentReflections: 1
     - _FlatRimEdgeSmoothness: 0.5
     - _FlatRimLightAlign: 0
@@ -191,12 +192,12 @@ Material:
     - _GradientCenterY: 0
     - _GradientEnabled: 0
     - _GradientSize: 10
-    - _Gredient_position: 2.58
+    - _Gredient_position: 2.2
     - _LightContribution: 0
     - _LightFalloffSize: 0
     - _LightmapDirectionPitch: 0
     - _LightmapDirectionYaw: 0
-    - _LowerPosition: 2.66
+    - _LowerPosition: 2.52
     - _METALNESS: 0.2
     - _Metallic: 0
     - _Mode: 0
@@ -221,8 +222,8 @@ Material:
     - _SelfShadingSizeExtra: 0.6
     - _ShadowEdgeSize: 0.214
     - _ShadowEdgeSizeExtra: 0.05
-    - _Sides_Darkness: 0.43
-    - _Smoothness: 0.05
+    - _Sides_Darkness: 0.6
+    - _Smoothness: 0.45
     - _SmoothnessTextureChannel: 0
     - _SpecularEnabled: 1
     - _SpecularHighlights: 1
@@ -237,7 +238,7 @@ Material:
     - _UnityShadowOcclusion: 0
     - _UnityShadowPower: 0.2
     - _UnityShadowSharpness: 1
-    - _UpperPosition: 3.48
+    - _UpperPosition: 3.86
     - _UseAoMap: 0
     - _UseColorMap: 0
     - _UseEmissiveMap: 0
@@ -245,7 +246,7 @@ Material:
     - _UseNormalMap: 0
     - _UseRoughnessMap: 0
     - _VertexColorsEnabled: 0
-    - _WorkflowMode: 1
+    - _WorkflowMode: 0
     - _ZTest: 4
     - _ZWrite: 1
     - _ZWriteControl: 0
@@ -258,7 +259,7 @@ Material:
     - _ColorDimExtra: {r: 0.85023, g: 0.85034, b: 0.8504499, a: 0.85056}
     - _ColorDimSteps: {r: 0.85023, g: 0.85034, b: 0.8504499, a: 0.85056}
     - _ColorGradient: {r: 0.85023, g: 0.85034, b: 0.85045, a: 0.85056}
-    - _Colour_1: {r: 0.58175397, g: 0.2350745, b: 0.99607843, a: 0}
+    - _Colour_1: {r: 0.70871484, g: 0.470149, b: 0.99607843, a: 0}
     - _Colour_2: {r: 0.57537603, g: 0.20199996, b: 1, a: 0}
     - _EMISSION_COLOR: {r: 0.23268251, g: 0.5377358, b: 0.20038268, a: 0}
     - _EmissionColor: {r: 0.008192645, g: 0.103773594, b: 0, a: 1}
@@ -269,7 +270,7 @@ Material:
     - _REFLECTIONS_COLOR: {r: 0.07246375, g: 1, b: 0, a: 1}
     - _SPECULAR_COLOR: {r: 1, g: 1, b: 1, a: 0}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _Specular_Colour: {r: 0.70130605, g: 0.5665215, b: 0.99215686, a: 1}
+    - _Specular_Colour: {r: 0.6044291, g: 0.14492397, b: 0.929, a: 1}
     - _UnityShadowColor: {r: 0.85023, g: 0.85034, b: 0.8504499, a: 0.85056}
     - _UvOffset: {r: 0, g: 0, b: 0, a: 0}
     - _UvTiling: {r: 1, g: 1, b: 0, a: 0}

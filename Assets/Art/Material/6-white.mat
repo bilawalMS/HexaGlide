@@ -181,12 +181,12 @@ Material:
     - _GradientCenterY: 0
     - _GradientEnabled: 0
     - _GradientSize: 10
-    - _Gredient_position: 2.58
+    - _Gredient_position: 2.31
     - _LightContribution: 0
     - _LightFalloffSize: 0
     - _LightmapDirectionPitch: 0
     - _LightmapDirectionYaw: 0
-    - _LowerPosition: 2.66
+    - _LowerPosition: 2.91
     - _METALNESS: 0.2
     - _Metallic: 0
     - _Mode: 0
@@ -208,8 +208,8 @@ Material:
     - _SelfShadingSizeExtra: 0.6
     - _ShadowEdgeSize: 0.214
     - _ShadowEdgeSizeExtra: 0.05
-    - _Sides_Darkness: 0.69
-    - _Smoothness: 0.15
+    - _Sides_Darkness: 1.11
+    - _Smoothness: 0.2
     - _SmoothnessTextureChannel: 0
     - _SpecularEnabled: 1
     - _SpecularHighlights: 1
@@ -223,7 +223,7 @@ Material:
     - _UnityShadowOcclusion: 0
     - _UnityShadowPower: 0.2
     - _UnityShadowSharpness: 1
-    - _UpperPosition: 3.48
+    - _UpperPosition: 3.21
     - _UseAoMap: 0
     - _UseColorMap: 0
     - _UseEmissiveMap: 0
@@ -244,8 +244,8 @@ Material:
     - _ColorDimExtra: {r: 0.85023, g: 0.85034, b: 0.8504499, a: 0.85056}
     - _ColorDimSteps: {r: 0.85023, g: 0.85034, b: 0.8504499, a: 0.85056}
     - _ColorGradient: {r: 0.85023, g: 0.85034, b: 0.85045, a: 0.85056}
-    - _Colour_1: {r: 0.741, g: 0.741, b: 0.741, a: 0}
-    - _Colour_2: {r: 0.736, g: 0.736, b: 0.736, a: 0}
+    - _Colour_1: {r: 0.89199996, g: 0.89199996, b: 0.89199996, a: 0}
+    - _Colour_2: {r: 0.67, g: 0.67, b: 0.67, a: 0}
     - _EMISSION_COLOR: {r: 0.23268251, g: 0.5377358, b: 0.20038268, a: 0}
     - _EmissionColor: {r: 0.008192645, g: 0.103773594, b: 0, a: 1}
     - _FlatRimColor: {r: 0.85023, g: 0.85034, b: 0.85045, a: 0.85056}
@@ -254,7 +254,7 @@ Material:
     - _OutlineColor: {r: 1, g: 1, b: 1, a: 1}
     - _SPECULAR_COLOR: {r: 1, g: 1, b: 1, a: 0}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _Specular_Colour: {r: 1, g: 1, b: 1, a: 1}
+    - _Specular_Colour: {r: 0.64199996, g: 0.64199996, b: 0.64199996, a: 1}
     - _UnityShadowColor: {r: 0.85023, g: 0.85034, b: 0.8504499, a: 0.85056}
     - _UvOffset: {r: 0, g: 0, b: 0, a: 0}
     - _UvTiling: {r: 1, g: 1, b: 0, a: 0}
