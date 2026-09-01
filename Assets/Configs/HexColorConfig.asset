@@ -49,6 +49,9 @@ MonoBehaviour:
   - name: LightGreen
     material: {fileID: 2100000, guid: 08030e92e8fef274e981412de3e1a923, type: 2}
     tint: {r: 0.7704402, g: 1, b: 0.779728, a: 1}
+  - name: Skin
+    material: {fileID: 2100000, guid: 835d89f0709fec448a4b1793cc5a1d04, type: 2}
+    tint: {r: 0.9450981, g: 0.8352942, b: 0.6862745, a: 1}
   cellMaterial: {fileID: 2100000, guid: d5453070d7a9c4ec0bba70322c7a9309, type: 2}
   mergeMaterial: {fileID: 2100000, guid: 3167c962376011240bbdc217310d9f8e, type: 2}
   arrowPrefab: {fileID: 2980726832525099386, guid: 44021d4b04c0a0840b1bb398d3c3c3f1, type: 3}

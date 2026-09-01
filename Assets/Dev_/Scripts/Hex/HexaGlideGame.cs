@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -540,12 +540,19 @@ namespace HexaGlide
             if (line == null || line.Count == 0) return points;
 
             float lift = stacks != null ? stacks.baseLift : 0f;
+
+            // Cruise altitude. A waypoint sits the hex's underside flat on whatever it is
+            // passing over, and the hex is tumbling, so its corners sweep below that and cut
+            // into the cell. Only the waypoints in transit get it; the landing one has to
+            // stay exact or the hex settles above the stack it just joined.
+            float cruise = Anim != null ? Mathf.Max(0f, Anim.hexFlightLift) : 0f;
+
             if (!StackView.TryMeasure(grid.cellPrefab, grid.hexPrefab, lift, grid.discGap,
                                       out StackView.Metrics metrics))
             {
                 // Nothing measurable to land on - fly flat rather than not at all.
                 foreach (HexCoord c in line)
-                    points.Add(grid.WorldOf(c) + new Vector3(0f, riderHeight, 0f));
+                    points.Add(grid.WorldOf(c) + new Vector3(0f, riderHeight + cruise, 0f));
                 return points;
             }
 
@@ -566,7 +573,7 @@ namespace HexaGlide
                     if (stacks != null && stacks.TryGet(c, out StackData standing) && standing != null)
                         standingHeight = standing.stack.Height;
 
-                    y = Mathf.Max(riderHeight, metrics.YFor(standingHeight));
+                    y = Mathf.Max(riderHeight, metrics.YFor(standingHeight)) + cruise;
                 }
 
                 points.Add(grid.WorldOf(c) + new Vector3(0f, y, 0f));

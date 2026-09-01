@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace HexaGlide
 {
@@ -56,6 +56,12 @@ namespace HexaGlide
 
         [Tooltip("Height of a thrown hex's hop over each cell.")]
         [Min(0f)] public float hexHopArc = 0.5f;
+
+        [Tooltip("Extra height the hex cruises at while crossing the board. A hex rests on " +
+                 "each cell exactly, and it is tumbling, so its corners cut down through the " +
+                 "cell it is passing over. Raise this until they clear. The landing point is " +
+                 "not lifted - the last hop still drops onto the stack.")]
+        [Min(0f)] public float hexFlightLift = 0.2f;
 
         [Tooltip("Degrees a thrown hex tumbles per cell crossed. 180 flips it onto its " +
                  "other face each cell; 360 is a full roll.")]

@@ -26,7 +26,8 @@ MonoBehaviour:
   hexCellDwellSeconds: 0.06
   hexSpeed: 0.7
   hexHopArc: 0
-  hexSpinDegrees: 180
+  hexFlightLift: 0.3
+  hexSpinDegrees: -180
   betweenHexSeconds: 0.1
   promoteSeconds: 0.22
   leavingSeconds: 0.35
