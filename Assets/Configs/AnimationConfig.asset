@@ -24,7 +24,7 @@ MonoBehaviour:
   beltSpeed: 0.75
   hexHopSeconds: 0.17
   hexCellDwellSeconds: 0.06
-  hexSpeed: 0.7
+  hexSpeed: 0.6
   hexHopArc: 0
   hexFlightLift: 0.3
   hexSpinDegrees: -180
